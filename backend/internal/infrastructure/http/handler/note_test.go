@@ -863,8 +863,13 @@ func TestNoteBacklinks_MissingNote(t *testing.T) {
 	srv := newTestServer(t)
 
 	resp := mustGet(t, resourceURL(srv.URL, "notes", "does-not-exist")+"/backlinks")
-	defer resp.Body.Close()
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+	// The JSON body separates the handler's 404 from chi's unregistered
+	// route 404, which is text/plain "404 page not found".
+	assert.Equal(t, "application/json", resp.Header.Get("Content-Type"))
+	var body map[string]string
+	mustDecode(t, resp, &body)
+	assert.Equal(t, "internal server error", body["error"])
 }
 
 func TestNoteBacklinks_Empty(t *testing.T) {

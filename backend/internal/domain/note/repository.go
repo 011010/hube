@@ -18,7 +18,8 @@ type Repository interface {
 	// FindBacklinks returns the notes that reference the given note: rows in
 	// note_links targeting it (resolved: true), plus notes whose content mentions
 	// "[[<title>]]" but have no note_links row (resolved: false). Deduped by
-	// note id with resolved winning; self-references excluded.
+	// note id with resolved winning; self-references excluded. A missing note
+	// returns (nil, nil).
 	FindBacklinks(ctx context.Context, noteID string) ([]Backlink, error)
 	Graph(ctx context.Context) (*Graph, error)
 }
