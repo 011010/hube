@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { http } from '../services/api'
 import { createCrudHooks } from './createCrudHooks'
 import type { Note, Folder, NoteProperty, ClipInput } from '../types'
+import type { NoteTitleEntry } from '../utils/linkTitles'
 
 export type NoteInput = Partial<Omit<Note, 'id' | 'created_at' | 'updated_at' | 'properties'>>
 export type NoteUpdate = Partial<Omit<Note, 'properties'>>
@@ -30,6 +31,25 @@ export function useNote(id: string | null) {
     queryKey: ['note', id],
     queryFn: () => http.get(`/notes/${id}`).then(r => r.data),
     enabled: Boolean(id),
+  })
+}
+
+/**
+ * Note titles for the editor's `[[` autocomplete. The scope is global (`/notes`
+ * without a folder filter): a wikilink can target any note, not only the
+ * folder currently being browsed.
+ *
+ * The `['notes', 'titles']` key sits under the `['notes']` prefix that every
+ * note mutation invalidates, so a rename or a new note refreshes the list
+ * without an extra invalidation call. The caller controls `enabled` (the
+ * editor passes whether it is mounted).
+ */
+export function useNoteTitles(enabled = true) {
+  return useQuery({
+    queryKey: ['notes', 'titles'],
+    queryFn: () => http.get<Note[]>('/notes').then(r => r.data),
+    select: (notes): NoteTitleEntry[] => notes.map(({ id, title }) => ({ id, title })),
+    enabled,
   })
 }
 

@@ -13,6 +13,7 @@ import {
   noteLinkDecorationsKey,
   refreshNoteLinkDecorations,
 } from './BlockEditor/extensions/noteLinkDecorations'
+import { NoteLinkSuggest } from './BlockEditor/extensions/noteLinkSuggest'
 
 interface BlockEditorProps {
   value: string
@@ -69,6 +70,9 @@ export function BlockEditor({
   // The editor instance is created once; keep its callbacks current.
   const getOnChange = useLatest(onChange)
   const getOnOpenNote = useLatest(onOpenNote)
+  // The suggestion extension outlives this render: read the latest titles
+  // through the getter instead of capturing the first render's list.
+  const getAvailableNotes = useLatest(availableNotes)
 
   const editor = useEditor(
     {
@@ -83,6 +87,16 @@ export function BlockEditor({
           getNotes: () => buildTitleMap(availableNotes),
           getOnOpenNote,
         }),
+        // The suggestion utility has no disabled mode, so a host that does
+        // not opt in (`availableNotes` undefined, pure view reuse) simply
+        // does not get the extension.
+        ...(availableNotes
+          ? [
+              NoteLinkSuggest.configure({
+                getNotes: () => getAvailableNotes() ?? [],
+              }),
+            ]
+          : []),
       ],
       content: parseContent(value),
       editorProps: {
