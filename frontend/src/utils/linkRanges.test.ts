@@ -106,6 +106,11 @@ const cases: LinkRangeCase[] = [
     want: [],
   },
   {
+    name: 'dot does not cross a paragraph separator (Go would match)',
+    text: '[[A\u2029B]]',
+    want: [],
+  },
+  {
     name: 'astral characters count as two UTF-16 code units in the title',
     text: '[[Café 📝]]',
     want: [{ from: 0, to: 11, title: 'Café 📝' }],

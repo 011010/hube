@@ -9,22 +9,28 @@ import { findLinkRanges } from '../../../../utils/linkRanges'
 
 export interface NoteLinkDecorationsOptions {
   /**
-   * Title → note id map used when the plugin is created. Later title changes
-   * arrive through the refresh meta, so rebuilds on document changes keep
-   * using the latest map.
+   * Title → note id map used when the plugin is created, or `null` when
+   * decorations are disabled because no titles are available. Later title
+   * changes arrive through the refresh meta, so rebuilds on document changes
+   * keep using the latest map.
    */
-  getNotes: () => Map<string, string>
-  /** Called when a resolved link is clicked. */
-  onOpenNote?: (id: string) => void
+  getNotes: () => Map<string, string> | null
+  /**
+   * Returns the handler for a resolved link click, or `undefined` when links
+   * must not open anything. A getter so a long-lived editor observes prop
+   * changes instead of capturing the callback from the first render.
+   */
+  getOnOpenNote: () => ((id: string) => void) | undefined
 }
 
 interface NoteLinkState {
   decorations: DecorationSet
-  notes: Map<string, string>
+  /** `null` means decorations are disabled, not "every title is missing". */
+  notes: Map<string, string> | null
 }
 
 interface RefreshMeta {
-  notes: Map<string, string>
+  notes: Map<string, string> | null
 }
 
 interface LinkSpec {
@@ -78,8 +84,17 @@ export function findNoteLinkDecorations(
   return links
 }
 
-/** Decorates `[[Title]]` spans without touching the document. */
-export function buildDecorations(doc: PMNode, notes: Map<string, string>): DecorationSet {
+/**
+ * Decorates `[[Title]]` spans without touching the document. A `null` map
+ * disables decorations entirely: wikilinks stay plain text instead of all
+ * turning unresolved when no titles are available.
+ */
+export function buildDecorations(
+  doc: PMNode,
+  notes: Map<string, string> | null,
+): DecorationSet {
+  if (!notes) return DecorationSet.empty
+
   const decorations = findNoteLinkDecorations(doc, notes).map((link) =>
     Decoration.inline(
       link.from,
@@ -101,7 +116,10 @@ export function buildDecorations(doc: PMNode, notes: Map<string, string>): Decor
  * a paragraph to a document that ends in a non-paragraph node, which would
  * otherwise turn a view-only refresh into a stored-block change.
  */
-export function refreshNoteLinkDecorations(editor: Editor, notes: Map<string, string>): void {
+export function refreshNoteLinkDecorations(
+  editor: Editor,
+  notes: Map<string, string> | null,
+): void {
   if (editor.isDestroyed) return
 
   editor.view.dispatch(
@@ -120,13 +138,15 @@ export const NoteLinkDecorations = Extension.create<NoteLinkDecorationsOptions>(
 
   addOptions() {
     return {
-      getNotes: () => new Map<string, string>(),
-      onOpenNote: undefined,
+      // No titles available: decorations stay off until the host supplies a
+      // map, which is distinct from an empty map (all links unresolved).
+      getNotes: () => null,
+      getOnOpenNote: () => undefined,
     }
   },
 
   addProseMirrorPlugins() {
-    const { getNotes, onOpenNote } = this.options
+    const { getNotes, getOnOpenNote } = this.options
 
     return [
       new Plugin<NoteLinkState>({
@@ -139,7 +159,9 @@ export const NoteLinkDecorations = Extension.create<NoteLinkDecorationsOptions>(
           },
           apply: (tr, value, _oldState, newState) => {
             const meta = tr.getMeta(noteLinkDecorationsKey) as RefreshMeta | undefined
-            if (meta?.notes) {
+            // `meta.notes` may be null (disabled), so test the meta object
+            // itself rather than its payload.
+            if (meta) {
               return {
                 decorations: buildDecorations(newState.doc, meta.notes),
                 notes: meta.notes,
@@ -160,7 +182,15 @@ export const NoteLinkDecorations = Extension.create<NoteLinkDecorationsOptions>(
           // the same (view, pos, event) contract. Returning true makes
           // ProseMirror call event.preventDefault() itself.
           handleClick: (view, pos, event) => {
-            if (!onOpenNote || event.button !== 0) return false
+            if (event.button !== 0) return false
+
+            // A disabled map means wikilinks are plain text: never consume
+            // the click. The handler is fetched per click so prop updates are
+            // observed; without one, a resolved link still stays inert.
+            const notes = noteLinkDecorationsKey.getState(view.state)?.notes
+            if (!notes) return false
+            const openNote = getOnOpenNote()
+            if (!openNote) return false
 
             // The right half of the final glyph resolves to the position just
             // past the decoration, so trust the DOM span first.
@@ -168,7 +198,7 @@ export const NoteLinkDecorations = Extension.create<NoteLinkDecorationsOptions>(
             const linkElement = target?.closest<HTMLElement>('.note-link[data-note-id]')
             const domNoteId = linkElement?.dataset.noteId
             if (domNoteId) {
-              onOpenNote(domNoteId)
+              openNote(domNoteId)
               return true
             }
 
@@ -181,7 +211,7 @@ export const NoteLinkDecorations = Extension.create<NoteLinkDecorationsOptions>(
             const noteId = (hit?.spec as LinkSpec | undefined)?.noteId
             if (!noteId) return false
 
-            onOpenNote(noteId)
+            openNote(noteId)
             return true
           },
         },

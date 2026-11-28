@@ -30,10 +30,31 @@ function parseContent(value: string) {
   }
 }
 
-function buildTitleMap(notes: { id: string; title: string }[] | undefined) {
+/**
+ * Converts the optional note list into the title map consumed by the
+ * decoration plugin. `undefined` (the host did not opt in) disables
+ * decorations; an empty list is a real map where every link is unresolved.
+ */
+function buildTitleMap(
+  notes: { id: string; title: string }[] | undefined,
+): Map<string, string> | null {
+  if (!notes) return null
+
   const map = new Map<string, string>()
-  for (const note of notes ?? []) map.set(note.title, note.id)
+  for (const note of notes) map.set(note.title, note.id)
   return map
+}
+
+function sameTitleMap(
+  a: Map<string, string> | null,
+  b: Map<string, string> | null,
+): boolean {
+  if (!a || !b) return a === b
+  if (a.size !== b.size) return false
+  for (const [title, id] of a) {
+    if (b.get(title) !== id) return false
+  }
+  return true
 }
 
 interface ToolbarButtonProps {
@@ -72,11 +93,7 @@ export function BlockEditor({
   const surfaceRef = useRef<HTMLDivElement>(null)
 
   // The editor instance is created once; keep its callbacks current.
-  const onChangeRef = useRef(onChange)
-  useEffect(() => {
-    onChangeRef.current = onChange
-  }, [onChange])
-
+  const getOnChange = useLatest(onChange)
   const getOnOpenNote = useLatest(onOpenNote)
 
   const editor = useEditor(
@@ -90,7 +107,7 @@ export function BlockEditor({
           // Used when the plugin is created; later title changes arrive
           // through the refresh meta below.
           getNotes: () => buildTitleMap(availableNotes),
-          onOpenNote: (id: string) => getOnOpenNote()?.(id),
+          getOnOpenNote,
         }),
       ],
       content: parseContent(value),
@@ -101,7 +118,7 @@ export function BlockEditor({
       },
       onUpdate: ({ editor }) => {
         const json = editor.getJSON()
-        onChangeRef.current(JSON.stringify(json), blocksToText(JSON.stringify(json)))
+        getOnChange()(JSON.stringify(json), blocksToText(JSON.stringify(json)))
       },
     },
     [],
@@ -122,12 +139,8 @@ export function BlockEditor({
     if (!editor || editor.isDestroyed) return
 
     const next = buildTitleMap(availableNotes)
-    const prev = noteLinkDecorationsKey.getState(editor.state)?.notes
-    const changed =
-      !prev ||
-      next.size !== prev.size ||
-      Array.from(next).some(([title, id]) => prev.get(title) !== id)
-    if (!changed) return
+    const prev = noteLinkDecorationsKey.getState(editor.state)?.notes ?? null
+    if (sameTitleMap(prev, next)) return
 
     refreshNoteLinkDecorations(editor, next)
   }, [editor, availableNotes])
