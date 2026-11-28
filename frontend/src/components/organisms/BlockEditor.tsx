@@ -100,10 +100,13 @@ export function BlockEditor({
       editorProps: {
         attributes: {
           'aria-label': 'Note content',
-          // The suggestion writes aria-expanded/aria-controls/
-          // aria-activedescendant here, so the element needs a role that
-          // supports them. A contenteditable is a textbox, not a combobox.
+          // A contenteditable is a textbox, not a combobox. The role gives
+          // the suggestion's aria-controls/aria-activedescendant a valid
+          // host. aria-expanded is not permitted on a textbox: the
+          // suggestion sets it anyway for the popup state, and assistive
+          // tech ignores it harmlessly.
           role: 'textbox',
+          'aria-multiline': 'true',
           'aria-autocomplete': 'list',
         },
       },

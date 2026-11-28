@@ -64,7 +64,7 @@ export function NoteEditorPanel({
   // Global titles for `[[` completion. `undefined` while loading is passed
   // through untouched: the suggestion extension is enabled by the mere
   // presence of the prop, so it starts working once titles arrive.
-  const { data: titles } = useNoteTitles(true)
+  const { data: titles } = useNoteTitles()
   const loadedNoteId = useRef(note.id)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pending = useRef<NoteSavePayload>({})

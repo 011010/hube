@@ -7,11 +7,18 @@ import type { Backlink } from '../../types'
 import { BacklinksPanel } from './BacklinksPanel'
 
 // The panel only needs the query result; mocking the hook keeps the test off
-// the network and out of a QueryClientProvider.
-const query = vi.hoisted(() => ({ data: [] as Backlink[] }))
+// the network and out of a QueryClientProvider. Every call is recorded so the
+// test can prove which note the panel asked for.
+const query = vi.hoisted(() => ({
+  data: [] as Backlink[],
+  noteIds: [] as (string | null)[],
+}))
 
 vi.mock('../../hooks/useNotes', () => ({
-  useBacklinks: () => ({ data: query.data }),
+  useBacklinks: (noteId: string | null) => {
+    query.noteIds.push(noteId)
+    return { data: query.data }
+  },
 }))
 
 // React 19's `act` refuses to run without this flag in a test environment.
@@ -48,50 +55,79 @@ describe('BacklinksPanel', () => {
     container = null
     document.body.innerHTML = ''
     query.data = []
+    query.noteIds = []
   })
 
-  it('renders nothing while the list is empty', async () => {
+  it('renders nothing while the list is empty and asks for the open note', async () => {
     await render('target')
 
+    expect(query.noteIds).toEqual(['target'])
     expect(container!.querySelector('section')).toBeNull()
     expect(container!.textContent).toBe('')
   })
 
-  it('lists links and mentions, then collapses on demand', async () => {
+  it('scopes each badge to its own row', async () => {
     query.data = [
       backlink(),
-      backlink({ note_id: 'mention', title: 'Mention note', resolved: false }),
+      backlink({ note_id: 'unresolved', title: 'Other note', resolved: false }),
     ]
 
     await render('target')
 
-    expect(container!.textContent).toContain('Backlinks (2)')
-    expect(container!.textContent).toContain('link')
-    expect(container!.textContent).toContain('mention')
-    expect(container!.querySelectorAll('li')).toHaveLength(2)
+    const rows = Array.from(container!.querySelectorAll('li'))
+    expect(rows).toHaveLength(2)
+
+    // The panel header contains the word "Backlinks", so assertions must stay
+    // inside the row or an inverted badge would pass unnoticed.
+    expect(rows[0].textContent).toContain('Source note')
+    expect(rows[0].textContent).toContain('link')
+    expect(rows[0].textContent).not.toContain('mention')
+
+    expect(rows[1].textContent).toContain('Other note')
+    expect(rows[1].textContent).toContain('mention')
+    expect(rows[1].textContent).not.toContain('link')
+  })
+
+  it('keeps the list mounted for aria-controls and describes rows with the snippet', async () => {
+    query.data = [
+      backlink(),
+      backlink({ note_id: 'unresolved', title: 'Other note', resolved: false }),
+    ]
+
+    await render('target')
 
     const toggle = container!.querySelector<HTMLButtonElement>('button[aria-expanded]')!
+    const list = container!.querySelector<HTMLUListElement>('ul')!
     expect(toggle.getAttribute('aria-expanded')).toBe('true')
-    const listId = toggle.getAttribute('aria-controls')
-    expect(listId).toBeTruthy()
-    expect(container!.querySelector(`[id="${listId}"]`)).not.toBeNull()
+    expect(toggle.getAttribute('aria-controls')).toBe(list.id)
+    expect(list.hidden).toBe(false)
+
+    // The visible title is the accessible name; the snippet is the
+    // description, not an aria-label override.
+    const rowButton = list.querySelector('li button')!
+    expect(rowButton.hasAttribute('aria-label')).toBe(false)
+    const describedBy = rowButton.getAttribute('aria-describedby')
+    expect(describedBy).toBeTruthy()
+    expect(container!.querySelector(`[id="${describedBy}"]`)?.textContent).toContain(
+      '[[Target]]',
+    )
 
     await act(async () => {
       toggle.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     })
 
     expect(toggle.getAttribute('aria-expanded')).toBe('false')
-    expect(container!.querySelectorAll('li')).toHaveLength(0)
+    expect(list.hidden).toBe(true)
+    // Still mounted: the toggle's aria-controls target must keep resolving.
+    expect(list.querySelectorAll('li')).toHaveLength(2)
   })
 
   it('opens the note behind the clicked row', async () => {
     query.data = [backlink({ note_id: 'abc', title: 'ABC' })]
     const onOpenNote = await render('target')
 
-    const row = Array.from(container!.querySelectorAll('button')).find((button) =>
-      button.getAttribute('aria-label')?.startsWith('Open ABC'),
-    )
-    expect(row).toBeDefined()
+    const row = container!.querySelector('li button')
+    expect(row).not.toBeNull()
 
     await act(async () => {
       row!.dispatchEvent(new MouseEvent('click', { bubbles: true }))

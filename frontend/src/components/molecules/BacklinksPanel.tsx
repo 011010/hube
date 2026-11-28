@@ -41,14 +41,19 @@ export function BacklinksPanel({ noteId, onOpenNote }: BacklinksPanelProps) {
         <span className={LABEL_CLASS}>Backlinks ({data.length})</span>
       </button>
 
-      {expanded && (
-        <ul id={listId} className="mt-2 flex max-h-40 flex-col gap-0.5 overflow-y-auto">
-          {data.map((backlink) => (
+      <ul
+        id={listId}
+        hidden={!expanded}
+        className="mt-2 flex max-h-40 flex-col gap-0.5 overflow-y-auto"
+      >
+        {data.map((backlink) => {
+          const snippetId = `${listId}-snippet-${backlink.note_id}`
+          return (
             <li key={backlink.note_id}>
               <button
                 type="button"
                 onClick={() => onOpenNote(backlink.note_id)}
-                aria-label={`Open ${backlink.title} (${backlink.resolved ? 'link' : 'mention'})`}
+                aria-describedby={backlink.snippet ? snippetId : undefined}
                 className="flex w-full flex-col gap-0.5 rounded-md px-2 py-1.5 text-left transition-colors hover:bg-surface-elevated focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent/60"
               >
                 <span className="flex w-full items-center gap-2">
@@ -61,13 +66,15 @@ export function BacklinksPanel({ noteId, onOpenNote }: BacklinksPanelProps) {
                   />
                 </span>
                 {backlink.snippet && (
-                  <span className="w-full truncate text-xs text-text-muted">{backlink.snippet}</span>
+                  <span id={snippetId} className="w-full truncate text-xs text-text-muted">
+                    {backlink.snippet}
+                  </span>
                 )}
               </button>
             </li>
-          ))}
-        </ul>
-      )}
+          )
+        })}
+      </ul>
     </section>
   )
 }

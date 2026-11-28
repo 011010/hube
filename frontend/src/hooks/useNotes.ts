@@ -35,9 +35,10 @@ export function useNote(id: string | null) {
 }
 
 /**
- * Notes linking to (or mentioning) `noteId`. The `['note', id, 'backlinks']`
- * key starts with the `['note', id]` prefix that every note mutation
- * invalidates, so a save refreshes this panel without an explicit call.
+ * Notes linking to (or mentioning) `noteId`. Note updates invalidate the
+ * `['note', id]` prefix, which also matches this key, so saving the note
+ * refreshes the panel without an explicit call. (Creating and deleting notes
+ * only invalidate the `['notes']` list.)
  */
 export function useBacklinks(noteId: string | null) {
   return useQuery<Backlink[]>({
