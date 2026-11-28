@@ -140,3 +140,6 @@ Details:
 2. Alias support (split on `|` in `extractLinks`).
 3. "Create from dangling link" affordance on unresolved decorations.
 4. Backlinks on the kanban card / table row hover.
+5. Duplicate note titles are allowed by the schema, so a mention of a shared
+   title appears on every note with that title — a pre-existing data-model gap
+   surfaced by backlinks.

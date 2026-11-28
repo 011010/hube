@@ -897,16 +897,20 @@ func TestNoteRepo_FindBacklinks(t *testing.T) {
 			},
 		},
 		{
-			name: "LIKE wildcards in the title are escaped",
+			name: "wildcard characters in the title match literally",
 			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
 				t.Helper()
-				// Unescaped "%[[A%_B]]%" would also match this decoy.
-				decoy := &note.Note{
-					Title:  "Decoy",
-					Blocks: blocksWithText("See [[AxyzB]] here"),
-					Status: note.StatusDraft,
+				// A pattern-based match would treat % and _ as wildcards and
+				// match the decoys: [[AxB]] when both are live, [[A%xB]] when
+				// the literal % survives but _ is still a wildcard.
+				for _, text := range []string{"See [[AxB]] here", "See [[A%xB]] here"} {
+					decoy := &note.Note{
+						Title:  "Decoy " + text,
+						Blocks: blocksWithText(text),
+						Status: note.StatusDraft,
+					}
+					mustCreateNote(t, repo, decoy)
 				}
-				mustCreateNote(t, repo, decoy)
 				source := &note.Note{
 					Title:  "Wildcard Source",
 					Blocks: blocksWithText("See [[A%_B]] here"),
@@ -919,6 +923,33 @@ func TestNoteRepo_FindBacklinks(t *testing.T) {
 					NoteID:   source.ID,
 					Title:    "Wildcard Source",
 					Snippet:  "See [[A%_B]] here",
+					Resolved: false,
+				}}
+			},
+		},
+		{
+			name: "backslash in the title matches literally",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				// Backslash is an escape character in LIKE and in regexps.
+				decoy := &note.Note{
+					Title:  "Decoy",
+					Blocks: blocksWithText("see [[C:notes]] here"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, decoy)
+				source := &note.Note{
+					Title:  "Path Source",
+					Blocks: blocksWithText(`see [[C:\notes]] here`),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, source)
+				target := &note.Note{Title: `C:\notes`, Status: note.StatusDraft}
+				mustCreateNote(t, repo, target)
+				return target.ID, []note.Backlink{{
+					NoteID:   source.ID,
+					Title:    "Path Source",
+					Snippet:  `see [[C:\notes]] here`,
 					Resolved: false,
 				}}
 			},
@@ -944,21 +975,63 @@ func TestNoteRepo_FindBacklinks(t *testing.T) {
 			},
 		},
 		{
+			name: "mention match folds non-ASCII case",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				source := &note.Note{
+					Title:  "French Mention",
+					Blocks: blocksWithText("notes de l'[[école]]"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, source)
+				target := &note.Note{Title: "École", Status: note.StatusDraft}
+				mustCreateNote(t, repo, target)
+				return target.ID, []note.Backlink{{
+					NoteID:   source.ID,
+					Title:    "French Mention",
+					Snippet:  "notes de l'[[école]]",
+					Resolved: false,
+				}}
+			},
+		},
+		{
+			name: "mention match folds uppercase non-ASCII source",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				source := &note.Note{
+					Title:  "Shouting French Mention",
+					Blocks: blocksWithText("notes de l'[[ÉCOLE]]"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, source)
+				target := &note.Note{Title: "École", Status: note.StatusDraft}
+				mustCreateNote(t, repo, target)
+				return target.ID, []note.Backlink{{
+					NoteID:   source.ID,
+					Title:    "Shouting French Mention",
+					Snippet:  "notes de l'[[ÉCOLE]]",
+					Resolved: false,
+				}}
+			},
+		},
+		{
 			name: "resolved entries come first, each group ordered by title",
 			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
 				t.Helper()
-				beta := &note.Note{
-					Title:  "Beta Mention",
-					Blocks: blocksWithText("[[Order Target]]"),
-					Status: note.StatusDraft,
-				}
-				mustCreateNote(t, repo, beta)
+				// Mentions are created in reverse title order so that dropping
+				// the SQL ORDER BY changes the result.
 				yankee := &note.Note{
 					Title:  "Yankee Mention",
 					Blocks: blocksWithText("[[Order Target]]"),
 					Status: note.StatusDraft,
 				}
 				mustCreateNote(t, repo, yankee)
+				beta := &note.Note{
+					Title:  "Beta Mention",
+					Blocks: blocksWithText("[[Order Target]]"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, beta)
 				target := &note.Note{Title: "Order Target", Status: note.StatusDraft}
 				mustCreateNote(t, repo, target)
 				zulu := &note.Note{

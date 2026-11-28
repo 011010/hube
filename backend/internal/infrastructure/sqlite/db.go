@@ -47,6 +47,9 @@ var noteDropTaskFieldsSQL string
 //go:embed migrations/013_note_properties_table.sql
 var notePropertiesTableSQL string
 
+//go:embed migrations/014_note_links_target_index.sql
+var noteLinksTargetIndexSQL string
+
 type migration struct {
 	name string
 	sql  string
@@ -66,6 +69,7 @@ var migrations = []migration{
 	{"011_task_project_note_id", taskProjectNoteIDSQL},
 	{"012_note_drop_task_fields", noteDropTaskFieldsSQL},
 	{"013_note_properties_table", notePropertiesTableSQL},
+	{"014_note_links_target_index", noteLinksTargetIndexSQL},
 }
 
 // RunMigrations applies all pending migrations to the provided database.

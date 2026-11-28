@@ -85,7 +85,15 @@ func blocksToText(blocks string) (string, error) {
 	return strings.Join(parts, " "), nil
 }
 
+// snippetWindow is part of the backlink API contract: a snippet keeps at most
+// 80 runes on each side of the mention, and an ellipsis marks either cut.
 const snippetWindow = 80
+
+// mentionNeedle returns the folded "[[<title>]]" text used both to locate a
+// mention and to match one during the backlink scan.
+func mentionNeedle(title string) []rune {
+	return []rune(strings.ToLower("[[" + title + "]]"))
+}
 
 // linkSnippet returns up to 80 runes on each side of the first
 // case-insensitive occurrence of "[[<title>]]" in content, ellipsized.
@@ -93,7 +101,7 @@ const snippetWindow = 80
 // the ellipsized head of the content.
 func linkSnippet(content, title string) string {
 	runes := []rune(content)
-	needle := []rune(strings.ToLower("[[" + title + "]]"))
+	needle := mentionNeedle(title)
 
 	start, found := indexFold(runes, needle)
 	if !found {
@@ -128,15 +136,20 @@ func linkSnippet(content, title string) string {
 }
 
 // indexFold returns the rune index of the first case-insensitive occurrence
-// of needle in haystack. needle must already be lowercased.
+// of needle in haystack. needle must already be lowercased. The haystack is
+// folded once up front instead of re-lowering it at every offset.
 func indexFold(haystack, needle []rune) (int, bool) {
 	if len(needle) == 0 || len(needle) > len(haystack) {
 		return 0, false
 	}
-	for i := 0; i+len(needle) <= len(haystack); i++ {
+	folded := make([]rune, len(haystack))
+	for i, r := range haystack {
+		folded[i] = unicode.ToLower(r)
+	}
+	for i := 0; i+len(needle) <= len(folded); i++ {
 		match := true
 		for j := range needle {
-			if unicode.ToLower(haystack[i+j]) != needle[j] {
+			if folded[i+j] != needle[j] {
 				match = false
 				break
 			}
@@ -146,15 +159,6 @@ func indexFold(haystack, needle []rune) (int, bool) {
 		}
 	}
 	return 0, false
-}
-
-// escapeLike escapes the LIKE metacharacters so a title matches literally.
-// Backslash is the ESCAPE character, so it must be doubled as well; the
-// brackets in a wikilink are plain characters to SQLite.
-func escapeLike(s string) string {
-	s = strings.ReplaceAll(s, `\`, `\\`)
-	s = strings.ReplaceAll(s, "%", `\%`)
-	return strings.ReplaceAll(s, "_", `\_`)
 }
 
 func (r *NoteRepo) loadTags(ctx context.Context, noteID string) ([]string, error) {
@@ -520,7 +524,7 @@ func (r *NoteRepo) FindBacklinks(ctx context.Context, noteID string) ([]note.Bac
 		FROM note_links l
 		JOIN notes n ON n.id = l.note_id
 		WHERE l.target_note_id = ?
-		ORDER BY n.title
+		ORDER BY n.title COLLATE NOCASE
 	`, noteID); err != nil {
 		return nil, fmt.Errorf("load resolved backlinks: %w", err)
 	}
@@ -534,20 +538,25 @@ func (r *NoteRepo) FindBacklinks(ctx context.Context, noteID string) ([]note.Bac
 		})
 	}
 
-	// LIKE is case-insensitive for ASCII, which is intentional: a near-miss
-	// capitalization still surfaces as a mention.
+	// LIKE only folds ASCII, while indexFold folds all Unicode. storeLinks
+	// resolves titles case-sensitively, so this scan is the only recovery path
+	// for a link written before its target existed; matching in Go keeps that
+	// recovery working for non-ASCII titles too.
 	mentions := make([]backlinkRow, 0)
-	pattern := "%[[" + escapeLike(target.Title) + "]]%"
 	if err := r.db.SelectContext(ctx, &mentions, `
 		SELECT id AS note_id, title, content
 		FROM notes
-		WHERE id != ? AND content LIKE ? ESCAPE '\'
-		ORDER BY title
-	`, noteID, pattern); err != nil {
+		WHERE id != ?
+		ORDER BY title COLLATE NOCASE
+	`, noteID); err != nil {
 		return nil, fmt.Errorf("load backlink mentions: %w", err)
 	}
+	needle := mentionNeedle(target.Title)
 	for _, row := range mentions {
 		if _, ok := seen[row.NoteID]; ok {
+			continue
+		}
+		if _, found := indexFold([]rune(row.Content), needle); !found {
 			continue
 		}
 		seen[row.NoteID] = struct{}{}
