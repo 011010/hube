@@ -96,6 +96,16 @@ const cases: LinkRangeCase[] = [
   },
   { name: 'dot does not cross a newline', text: '[[A\nB]]', want: [] },
   {
+    name: 'dot does not cross a carriage return (Go would match)',
+    text: '[[A\rB]]',
+    want: [],
+  },
+  {
+    name: 'dot does not cross a line separator (Go would match)',
+    text: '[[A\u2028B]]',
+    want: [],
+  },
+  {
     name: 'astral characters count as two UTF-16 code units in the title',
     text: '[[Café 📝]]',
     want: [{ from: 0, to: 11, title: 'Café 📝' }],

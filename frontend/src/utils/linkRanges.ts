@@ -2,13 +2,18 @@
  * Ranges of `[[...]]` spans in a plain-text string, in string offsets
  * (UTF-16 code units — the same units ProseMirror uses for positions).
  *
- * The matcher mirrors the Go backend's `regexp.MustCompile(`\[\[(.+?)\]\]`)`
- * exactly:
+ * The matcher has the same shape as the Go backend's
+ * `regexp.MustCompile(`\[\[(.+?)\]\]`)`:
  * - lazy title, so the first `]]` closes the span;
  * - at least one title character (`[[]]` never matches);
  * - brackets are ordinary characters inside the title
- *   (`[[[draft]]]` yields the title `[draft`);
- * - `.` does not cross a newline, matching Go's dot.
+ *   (`[[[draft]]]` yields the title `[draft`).
+ *
+ * One deliberate JavaScript caveat: Go's dot excludes only `\n`, while
+ * JavaScript's dot also excludes `\r`, U+2028 and U+2029. A title containing
+ * those separator characters will therefore not decorate even though Go would
+ * match it. ProseMirror text nodes do not contain them in practice, and the
+ * tests pin the JavaScript behavior.
  *
  * `title` is the raw capture between the brackets. Callers that resolve it to
  * a note must trim it first, because the backend's `extractLinks` trims titles

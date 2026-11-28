@@ -4,6 +4,7 @@ import { Plugin, PluginKey } from '@tiptap/pm/state'
 import type { EditorState } from '@tiptap/pm/state'
 import type { Node as PMNode } from '@tiptap/pm/model'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { skipTrailingNodeMeta } from '@tiptap/extensions'
 import { findLinkRanges } from '../../../../utils/linkRanges'
 
 export interface NoteLinkDecorationsOptions {
@@ -14,11 +15,6 @@ export interface NoteLinkDecorationsOptions {
    */
   getNotes: () => Map<string, string>
   /** Called when a resolved link is clicked. */
-  onOpenNote?: (id: string) => void
-}
-
-/** Lives in the extension storage so BlockEditor can update it on re-render. */
-export interface NoteLinkDecorationsStorage {
   onOpenNote?: (id: string) => void
 }
 
@@ -35,6 +31,16 @@ interface LinkSpec {
   noteId?: string
 }
 
+export interface NoteLinkDecoration {
+  /** Document position of the opening `[[`. */
+  from: number
+  /** Document position just past the closing `]]`. */
+  to: number
+  title: string
+  /** Set when the trimmed title resolves to a note. */
+  noteId?: string
+}
+
 const RESOLVED_CLASS = 'note-link'
 const UNRESOLVED_CLASS = 'note-link note-link--unresolved'
 
@@ -44,39 +50,72 @@ const UNRESOLVED_CLASS = 'note-link note-link--unresolved'
  */
 export const noteLinkDecorationsKey = new PluginKey<NoteLinkState>('noteLinkDecorations')
 
-function buildDecorations(doc: PMNode, notes: Map<string, string>): DecorationSet {
-  const decorations: Decoration[] = []
+/**
+ * Pure range finder over a ProseMirror document. Offsets are document
+ * positions. Titles are trimmed before the case-sensitive lookup, matching
+ * the backend's `extractLinks`.
+ */
+export function findNoteLinkDecorations(
+  doc: PMNode,
+  notes: Map<string, string>,
+): NoteLinkDecoration[] {
+  const links: NoteLinkDecoration[] = []
 
   doc.descendants((node, pos) => {
     const text = node.text
     if (!node.isText || !text) return
 
     for (const range of findLinkRanges(text)) {
-      // extractLinks trims the captured title before resolving it.
-      const noteId = notes.get(range.title.trim())
-      const spec: LinkSpec | undefined = noteId ? { noteId } : undefined
-      decorations.push(
-        Decoration.inline(
-          pos + range.from,
-          pos + range.to,
-          { class: noteId ? RESOLVED_CLASS : UNRESOLVED_CLASS },
-          spec,
-        ),
-      )
+      links.push({
+        from: pos + range.from,
+        to: pos + range.to,
+        title: range.title,
+        noteId: notes.get(range.title.trim()),
+      })
     }
   })
 
+  return links
+}
+
+/** Decorates `[[Title]]` spans without touching the document. */
+export function buildDecorations(doc: PMNode, notes: Map<string, string>): DecorationSet {
+  const decorations = findNoteLinkDecorations(doc, notes).map((link) =>
+    Decoration.inline(
+      link.from,
+      link.to,
+      {
+        class: link.noteId ? RESOLVED_CLASS : UNRESOLVED_CLASS,
+        ...(link.noteId ? { 'data-note-id': link.noteId } : {}),
+      },
+      link.noteId ? { noteId: link.noteId } : undefined,
+    ),
+  )
+
   return DecorationSet.create(doc, decorations)
+}
+
+/**
+ * Rebuilds the decorations with a new title map. The transaction has no doc
+ * steps; `skipTrailingNodeMeta` stops StarterKit's TrailingNode from appending
+ * a paragraph to a document that ends in a non-paragraph node, which would
+ * otherwise turn a view-only refresh into a stored-block change.
+ */
+export function refreshNoteLinkDecorations(editor: Editor, notes: Map<string, string>): void {
+  if (editor.isDestroyed) return
+
+  editor.view.dispatch(
+    editor.state.tr
+      .setMeta(noteLinkDecorationsKey, { notes })
+      .setMeta(skipTrailingNodeMeta, true),
+  )
 }
 
 /**
  * Decorates `[[Title]]` spans without touching the document: decorations are
  * view-only, so `editor.getJSON()` is byte-identical with or without them.
  */
-export const NoteLinkDecorations = Extension.create<
-  NoteLinkDecorationsOptions,
-  NoteLinkDecorationsStorage
->({
+export const NoteLinkDecorations = Extension.create<NoteLinkDecorationsOptions>({
   name: 'noteLinkDecorations',
 
   addOptions() {
@@ -86,15 +125,8 @@ export const NoteLinkDecorations = Extension.create<
     }
   },
 
-  addStorage() {
-    return {
-      onOpenNote: this.options.onOpenNote,
-    }
-  },
-
   addProseMirrorPlugins() {
-    const { getNotes } = this.options
-    const storage = this.storage
+    const { getNotes, onOpenNote } = this.options
 
     return [
       new Plugin<NoteLinkState>({
@@ -125,9 +157,20 @@ export const NoteLinkDecorations = Extension.create<
           decorations: (state) => noteLinkDecorationsKey.getState(state)?.decorations,
 
           // ProseMirror has no `handleMouseDown` prop; `handleClick` provides
-          // the same (view, pos, event) contract and only fires on a real click.
+          // the same (view, pos, event) contract. Returning true makes
+          // ProseMirror call event.preventDefault() itself.
           handleClick: (view, pos, event) => {
-            if (!storage.onOpenNote || event.button !== 0) return false
+            if (!onOpenNote || event.button !== 0) return false
+
+            // The right half of the final glyph resolves to the position just
+            // past the decoration, so trust the DOM span first.
+            const target = event.target instanceof Element ? event.target : null
+            const linkElement = target?.closest<HTMLElement>('.note-link[data-note-id]')
+            const domNoteId = linkElement?.dataset.noteId
+            if (domNoteId) {
+              onOpenNote(domNoteId)
+              return true
+            }
 
             const decorations = noteLinkDecorationsKey.getState(view.state)?.decorations
             const hit = decorations?.find(pos, pos).find((decoration) => {
@@ -138,8 +181,7 @@ export const NoteLinkDecorations = Extension.create<
             const noteId = (hit?.spec as LinkSpec | undefined)?.noteId
             if (!noteId) return false
 
-            event.preventDefault()
-            storage.onOpenNote(noteId)
+            onOpenNote(noteId)
             return true
           },
         },
@@ -147,9 +189,3 @@ export const NoteLinkDecorations = Extension.create<
     ]
   },
 })
-
-/** Type-safe access to the extension storage kept on the editor instance. */
-export function noteLinkStorage(editor: Editor): NoteLinkDecorationsStorage | undefined {
-  return (editor.storage as unknown as Record<string, NoteLinkDecorationsStorage | undefined>)
-    .noteLinkDecorations
-}
