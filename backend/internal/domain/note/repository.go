@@ -15,6 +15,11 @@ type Repository interface {
 	// property value, or "" when none does. value is the JSON-encoded stored form.
 	FindNoteIDByProperty(ctx context.Context, key, value string) (string, error)
 	FindAllLinks(ctx context.Context) ([]Link, error)
+	// FindBacklinks returns the notes that reference the given note: rows in
+	// note_links targeting it (resolved: true), plus notes whose content mentions
+	// "[[<title>]]" but have no note_links row (resolved: false). Deduped by
+	// note id with resolved winning; self-references excluded.
+	FindBacklinks(ctx context.Context, noteID string) ([]Backlink, error)
 	Graph(ctx context.Context) (*Graph, error)
 }
 

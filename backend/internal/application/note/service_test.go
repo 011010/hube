@@ -70,6 +70,10 @@ func (m *mockRepo) FindAllLinks(ctx context.Context) ([]note.Link, error) {
 	return nil, nil
 }
 
+func (m *mockRepo) FindBacklinks(ctx context.Context, noteID string) ([]note.Backlink, error) {
+	return nil, nil
+}
+
 func (m *mockRepo) Graph(ctx context.Context) (*note.Graph, error) {
 	return &note.Graph{}, nil
 }

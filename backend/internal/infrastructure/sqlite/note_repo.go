@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/google/uuid"
 	"github.com/husari/hube/internal/domain/note"
@@ -82,6 +83,78 @@ func blocksToText(blocks string) (string, error) {
 	var parts []string
 	walkNode(doc, &parts)
 	return strings.Join(parts, " "), nil
+}
+
+const snippetWindow = 80
+
+// linkSnippet returns up to 80 runes on each side of the first
+// case-insensitive occurrence of "[[<title>]]" in content, ellipsized.
+// When the mention is gone (e.g. the target was renamed), it falls back to
+// the ellipsized head of the content.
+func linkSnippet(content, title string) string {
+	runes := []rune(content)
+	needle := []rune(strings.ToLower("[[" + title + "]]"))
+
+	start, found := indexFold(runes, needle)
+	if !found {
+		to := len(runes)
+		if to > snippetWindow {
+			to = snippetWindow
+		}
+		snippet := string(runes[:to])
+		if to < len(runes) {
+			snippet += "…"
+		}
+		return snippet
+	}
+
+	from := start - snippetWindow
+	if from < 0 {
+		from = 0
+	}
+	to := start + len(needle) + snippetWindow
+	if to > len(runes) {
+		to = len(runes)
+	}
+
+	snippet := string(runes[from:to])
+	if from > 0 {
+		snippet = "…" + snippet
+	}
+	if to < len(runes) {
+		snippet += "…"
+	}
+	return snippet
+}
+
+// indexFold returns the rune index of the first case-insensitive occurrence
+// of needle in haystack. needle must already be lowercased.
+func indexFold(haystack, needle []rune) (int, bool) {
+	if len(needle) == 0 || len(needle) > len(haystack) {
+		return 0, false
+	}
+	for i := 0; i+len(needle) <= len(haystack); i++ {
+		match := true
+		for j := range needle {
+			if unicode.ToLower(haystack[i+j]) != needle[j] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return i, true
+		}
+	}
+	return 0, false
+}
+
+// escapeLike escapes the LIKE metacharacters so a title matches literally.
+// Backslash is the ESCAPE character, so it must be doubled as well; the
+// brackets in a wikilink are plain characters to SQLite.
+func escapeLike(s string) string {
+	s = strings.ReplaceAll(s, `\`, `\\`)
+	s = strings.ReplaceAll(s, "%", `\%`)
+	return strings.ReplaceAll(s, "_", `\_`)
 }
 
 func (r *NoteRepo) loadTags(ctx context.Context, noteID string) ([]string, error) {
@@ -413,6 +486,80 @@ func (r *NoteRepo) FindAllLinks(ctx context.Context) ([]note.Link, error) {
 	links := make([]note.Link, 0)
 	err := r.db.SelectContext(ctx, &links, `SELECT note_id, target_note_id FROM note_links`)
 	return links, err
+}
+
+type backlinkRow struct {
+	NoteID  string `db:"note_id"`
+	Title   string `db:"title"`
+	Content string `db:"content"`
+}
+
+// FindBacklinks returns the notes that reference the given note: rows in
+// note_links targeting it (resolved: true), plus notes whose content mentions
+// "[[<title>]]" but have no note_links row (resolved: false). Mentions catch
+// links written before their target existed, which storeLinks drops at write
+// time. Deduped by note id with resolved winning; self-references excluded.
+func (r *NoteRepo) FindBacklinks(ctx context.Context, noteID string) ([]note.Backlink, error) {
+	var target struct {
+		Title string `db:"title"`
+	}
+	err := r.db.GetContext(ctx, &target, `SELECT title FROM notes WHERE id = ?`, noteID)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("load backlink target: %w", err)
+	}
+
+	backlinks := make([]note.Backlink, 0)
+	seen := make(map[string]struct{})
+
+	resolved := make([]backlinkRow, 0)
+	if err := r.db.SelectContext(ctx, &resolved, `
+		SELECT l.note_id, n.title, n.content
+		FROM note_links l
+		JOIN notes n ON n.id = l.note_id
+		WHERE l.target_note_id = ?
+		ORDER BY n.title
+	`, noteID); err != nil {
+		return nil, fmt.Errorf("load resolved backlinks: %w", err)
+	}
+	for _, row := range resolved {
+		seen[row.NoteID] = struct{}{}
+		backlinks = append(backlinks, note.Backlink{
+			NoteID:   row.NoteID,
+			Title:    row.Title,
+			Snippet:  linkSnippet(row.Content, target.Title),
+			Resolved: true,
+		})
+	}
+
+	// LIKE is case-insensitive for ASCII, which is intentional: a near-miss
+	// capitalization still surfaces as a mention.
+	mentions := make([]backlinkRow, 0)
+	pattern := "%[[" + escapeLike(target.Title) + "]]%"
+	if err := r.db.SelectContext(ctx, &mentions, `
+		SELECT id AS note_id, title, content
+		FROM notes
+		WHERE id != ? AND content LIKE ? ESCAPE '\'
+		ORDER BY title
+	`, noteID, pattern); err != nil {
+		return nil, fmt.Errorf("load backlink mentions: %w", err)
+	}
+	for _, row := range mentions {
+		if _, ok := seen[row.NoteID]; ok {
+			continue
+		}
+		seen[row.NoteID] = struct{}{}
+		backlinks = append(backlinks, note.Backlink{
+			NoteID:   row.NoteID,
+			Title:    row.Title,
+			Snippet:  linkSnippet(row.Content, target.Title),
+			Resolved: false,
+		})
+	}
+
+	return backlinks, nil
 }
 
 type graphEntityRow struct {
