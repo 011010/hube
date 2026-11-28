@@ -6,6 +6,7 @@ import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
 import { Bold, Italic, Underline as UnderlineIcon, List, ListOrdered, CheckSquare } from 'lucide-react'
 import { blocksToText } from '../../utils/blocks'
+import { buildTitleMap, sameTitleMap, type NoteTitleEntry } from '../../utils/linkTitles'
 import { useLatest } from '../../hooks/useLatest'
 import {
   NoteLinkDecorations,
@@ -17,7 +18,7 @@ interface BlockEditorProps {
   value: string
   onChange: (json: string, plainText: string) => void
   placeholder?: string
-  availableNotes?: { id: string; title: string }[]
+  availableNotes?: NoteTitleEntry[]
   onOpenNote?: (id: string) => void
 }
 
@@ -28,33 +29,6 @@ function parseContent(value: string) {
   } catch {
     return { type: 'doc', content: [] }
   }
-}
-
-/**
- * Converts the optional note list into the title map consumed by the
- * decoration plugin. `undefined` (the host did not opt in) disables
- * decorations; an empty list is a real map where every link is unresolved.
- */
-function buildTitleMap(
-  notes: { id: string; title: string }[] | undefined,
-): Map<string, string> | null {
-  if (!notes) return null
-
-  const map = new Map<string, string>()
-  for (const note of notes) map.set(note.title, note.id)
-  return map
-}
-
-function sameTitleMap(
-  a: Map<string, string> | null,
-  b: Map<string, string> | null,
-): boolean {
-  if (!a || !b) return a === b
-  if (a.size !== b.size) return false
-  for (const [title, id] of a) {
-    if (b.get(title) !== id) return false
-  }
-  return true
 }
 
 interface ToolbarButtonProps {

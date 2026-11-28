@@ -120,7 +120,8 @@ describe('buildDecorations', () => {
   it('returns no decorations when the title map is null (disabled)', () => {
     const doc = document(paragraph(schema.text('[[A]] and [[Missing]]')))
     // An empty map would decorate both as unresolved; null must leave the
-    // text alone. This is the "no availableNotes prop" contract.
+    // text alone. The app-level mapping from a missing `availableNotes` prop
+    // to null is pinned in utils/linkTitles.test.ts.
     expect(buildDecorations(doc, null).find()).toEqual([])
     expect(buildDecorations(doc, new Map()).find()).toHaveLength(2)
   })

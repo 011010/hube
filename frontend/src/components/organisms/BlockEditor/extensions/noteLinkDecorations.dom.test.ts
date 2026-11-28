@@ -165,7 +165,9 @@ describe('refreshNoteLinkDecorations', () => {
 
   it('renders a plain editor without decorations when no titles are available', () => {
     // No configuration at all: the default getNotes returns null, so links
-    // stay plain text instead of all rendering as unresolved.
+    // stay plain text instead of all rendering as unresolved. This covers
+    // the extension default; the app-level `availableNotes` → title map
+    // mapping is pinned in utils/linkTitles.test.ts.
     const created = createPlainEditor()
     editor = created.editor
 
