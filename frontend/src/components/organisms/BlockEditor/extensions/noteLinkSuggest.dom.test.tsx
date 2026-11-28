@@ -235,6 +235,25 @@ describe('createSuggestionRenderer', () => {
     expect(editorDOM.hasAttribute('aria-activedescendant')).toBe(false)
   })
 
+  it('clears the active descendant when results drop to zero while open', () => {
+    const renderer = makeRenderer()
+    const command = vi.fn()
+    const editorDOM = document.createElement('div')
+    const withItems = suggestionProps(command, [note('a', 'Alpha')], {}, editorDOM)
+    const empty = suggestionProps(command, [], {}, editorDOM)
+
+    act(() => renderer.onStart(withItems))
+    expect(editorDOM.getAttribute('aria-activedescendant')).toBe(noteLinkOptionId(0))
+
+    act(() => renderer.onUpdate(empty))
+
+    // The listbox is still open, but there is no row to point at.
+    expect(editorDOM.hasAttribute('aria-activedescendant')).toBe(false)
+    expect(editorDOM.getAttribute('aria-expanded')).toBe('true')
+    expect(editorDOM.getAttribute('aria-controls')).toBe(NOTE_LINK_LISTBOX_ID)
+    expect(document.body.textContent).toContain('No notes found')
+  })
+
   it('shows a search status instead of the empty state while loading', () => {
     const renderer = makeRenderer()
     const command = vi.fn()

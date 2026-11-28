@@ -1,7 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { http } from '../services/api'
 import { createCrudHooks } from './createCrudHooks'
-import type { Note, Folder, NoteProperty, ClipInput } from '../types'
+import type { Note, Folder, NoteProperty, ClipInput, Backlink } from '../types'
 import type { NoteTitleEntry } from '../utils/linkTitles'
 
 export type NoteInput = Partial<Omit<Note, 'id' | 'created_at' | 'updated_at' | 'properties'>>
@@ -31,6 +31,19 @@ export function useNote(id: string | null) {
     queryKey: ['note', id],
     queryFn: () => http.get(`/notes/${id}`).then(r => r.data),
     enabled: Boolean(id),
+  })
+}
+
+/**
+ * Notes linking to (or mentioning) `noteId`. The `['note', id, 'backlinks']`
+ * key starts with the `['note', id]` prefix that every note mutation
+ * invalidates, so a save refreshes this panel without an explicit call.
+ */
+export function useBacklinks(noteId: string | null) {
+  return useQuery<Backlink[]>({
+    queryKey: ['note', noteId, 'backlinks'],
+    queryFn: () => http.get<Backlink[]>(`/notes/${noteId}/backlinks`).then(r => r.data),
+    enabled: Boolean(noteId),
   })
 }
 

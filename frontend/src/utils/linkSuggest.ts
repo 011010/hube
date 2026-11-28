@@ -7,15 +7,11 @@ export const NOTE_TITLE_LIMIT = 20
  * A title this helper can offer for insertion. Brackets cannot be represented
  * inside `[[Title]]` (the suggestion trigger splits at `[[`, and `]]` closes
  * the link early), and line separators never appear in a ProseMirror text
- * node. Offering them would insert text the decoration can never resolve.
+ * node. Blank titles are skipped too: they would insert the empty link
+ * `[[]]`, which no decoration can resolve.
  */
 function isInsertableTitle(title: string): boolean {
-  return (
-    !title.includes('[[') &&
-    !title.includes(']]') &&
-    !title.includes('\n') &&
-    !title.includes('\r')
-  )
+  return title.trim().length > 0 && !/\[\[|\]\]|[\n\r\u2028\u2029]/.test(title)
 }
 
 /**

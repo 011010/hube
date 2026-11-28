@@ -59,6 +59,19 @@ describe('filterNoteTitles', () => {
       note('close', 'a]]b'),
       note('nl', 'a\nb'),
       note('cr', 'a\rb'),
+      note('ls', 'a\u2028b'),
+      note('ps', 'a\u2029b'),
+    ]
+
+    expect(titles(filterNoteTitles(notes, ''))).toEqual(['Valid'])
+  })
+
+  it('drops titles that are blank after trimming', () => {
+    const notes = [
+      note('ok', 'Valid'),
+      note('empty', ''),
+      note('spaces', '   '),
+      note('tabs', '\t'),
     ]
 
     expect(titles(filterNoteTitles(notes, ''))).toEqual(['Valid'])

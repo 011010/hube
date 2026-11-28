@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Trash2, X } from 'lucide-react'
+import { BacklinksPanel } from '../molecules/BacklinksPanel'
 import { PropertiesPanel } from '../molecules/PropertiesPanel'
 import { BlockEditor } from './BlockEditor'
 import { IconButton } from '../atoms/IconButton'
 import { textToBlocks } from '../../utils/blocks'
 import type { Folder, Note, NoteProperty, NoteStatus } from '../../types'
-import type { NoteInput } from '../../hooks/useNotes'
+import { useNoteTitles, type NoteInput } from '../../hooks/useNotes'
 
 const AUTOSAVE_DELAY_MS = 800
 
@@ -45,6 +46,7 @@ interface NoteEditorPanelProps {
   onSave: (payload: NoteSavePayload) => void
   onDelete: () => void
   onClose: () => void
+  onOpenNote?: (id: string) => void
 }
 
 export function NoteEditorPanel({
@@ -55,9 +57,14 @@ export function NoteEditorPanel({
   onSave,
   onDelete,
   onClose,
+  onOpenNote,
 }: NoteEditorPanelProps) {
   const [draft, setDraft] = useState<NoteDraft>(() => toDraft(note))
   const [dirty, setDirty] = useState(false)
+  // Global titles for `[[` completion. `undefined` while loading is passed
+  // through untouched: the suggestion extension is enabled by the mere
+  // presence of the prop, so it starts working once titles arrive.
+  const { data: titles } = useNoteTitles(true)
   const loadedNoteId = useRef(note.id)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pending = useRef<NoteSavePayload>({})
@@ -202,12 +209,17 @@ export function NoteEditorPanel({
           />
         </div>
 
+        {/* Incoming references, just under the metadata they relate to. */}
+        {onOpenNote && <BacklinksPanel noteId={note.id} onOpenNote={onOpenNote} />}
+
         {/* Takes whatever height is left so tall windows aren't half empty. */}
         <div className="flex-1 min-h-0">
           <BlockEditor
             value={draft.blocks}
             onChange={(json) => update({ blocks: json })}
             placeholder="Start writing…"
+            availableNotes={titles}
+            onOpenNote={onOpenNote}
           />
         </div>
       </div>
