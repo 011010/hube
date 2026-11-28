@@ -6,11 +6,18 @@ import TaskList from '@tiptap/extension-task-list'
 import TaskItem from '@tiptap/extension-task-item'
 import { Bold, Italic, Underline as UnderlineIcon, List, ListOrdered, CheckSquare } from 'lucide-react'
 import { blocksToText } from '../../utils/blocks'
+import {
+  NoteLinkDecorations,
+  noteLinkDecorationsKey,
+  noteLinkStorage,
+} from './BlockEditor/extensions/noteLinkDecorations'
 
 interface BlockEditorProps {
   value: string
   onChange: (json: string, plainText: string) => void
   placeholder?: string
+  availableNotes?: { id: string; title: string }[]
+  onOpenNote?: (id: string) => void
 }
 
 function parseContent(value: string) {
@@ -20,6 +27,12 @@ function parseContent(value: string) {
   } catch {
     return { type: 'doc', content: [] }
   }
+}
+
+function buildTitleMap(notes: { id: string; title: string }[] | undefined) {
+  const map = new Map<string, string>()
+  for (const note of notes ?? []) map.set(note.title, note.id)
+  return map
 }
 
 interface ToolbarButtonProps {
@@ -48,26 +61,62 @@ function ToolbarButton({ onClick, active, icon, label }: ToolbarButtonProps) {
   )
 }
 
-export function BlockEditor({ value, onChange, placeholder = 'Start writing…' }: BlockEditorProps) {
+export function BlockEditor({
+  value,
+  onChange,
+  placeholder = 'Start writing…',
+  availableNotes,
+  onOpenNote,
+}: BlockEditorProps) {
   const surfaceRef = useRef<HTMLDivElement>(null)
-  const editor = useEditor({
-    extensions: [
-      StarterKit,
-      Placeholder.configure({ placeholder }),
-      TaskList,
-      TaskItem.configure({ nested: false }),
-    ],
-    content: parseContent(value),
-    editorProps: {
-      attributes: {
-        'aria-label': 'Note content',
+
+  // The editor instance is created once; keep its autosave callback current.
+  const onChangeRef = useRef(onChange)
+  useEffect(() => {
+    onChangeRef.current = onChange
+  }, [onChange])
+
+  const hasAvailableNotes = availableNotes !== undefined
+
+  const editor = useEditor(
+    {
+      extensions: [
+        StarterKit,
+        Placeholder.configure({ placeholder }),
+        TaskList,
+        TaskItem.configure({ nested: false }),
+        ...(hasAvailableNotes
+          ? [
+              NoteLinkDecorations.configure({
+                // Used when the plugin is created; later title changes arrive
+                // through the refresh meta below.
+                getNotes: () => buildTitleMap(availableNotes),
+                onOpenNote,
+              }),
+            ]
+          : []),
+      ],
+      content: parseContent(value),
+      editorProps: {
+        attributes: {
+          'aria-label': 'Note content',
+        },
+      },
+      onUpdate: ({ editor }) => {
+        const json = editor.getJSON()
+        onChangeRef.current(JSON.stringify(json), blocksToText(JSON.stringify(json)))
       },
     },
-    onUpdate: ({ editor }) => {
-      const json = editor.getJSON()
-      onChange(JSON.stringify(json), blocksToText(JSON.stringify(json)))
-    },
-  })
+    [hasAvailableNotes],
+  )
+
+  // The extension's click handler reads its storage, so refresh it without
+  // recreating the editor when the callback identity changes.
+  useEffect(() => {
+    if (!editor) return
+    const storage = noteLinkStorage(editor)
+    if (storage) storage.onOpenNote = onOpenNote
+  }, [editor, onOpenNote])
 
   useEffect(() => {
     if (!editor) return
@@ -76,6 +125,30 @@ export function BlockEditor({ value, onChange, placeholder = 'Start writing…' 
       editor.commands.setContent(parseContent(value), { emitUpdate: false })
     }
   }, [editor, value])
+
+  // Recompute decorations when the title map changes (a renamed note flips a
+  // link between resolved and unresolved). This transaction carries no doc
+  // steps: decorations stay view-only and never reach the stored blocks.
+  useEffect(() => {
+    if (!editor || editor.isDestroyed || !hasAvailableNotes) return
+
+    const next = buildTitleMap(availableNotes)
+    const prev = noteLinkDecorationsKey.getState(editor.state)?.notes
+    const changed =
+      !prev ||
+      next.size !== prev.size ||
+      Array.from(next).some(([title, id]) => prev.get(title) !== id)
+    if (!changed) return
+
+    editor.view.dispatch(
+      editor.state.tr
+        .setMeta(noteLinkDecorationsKey, { notes: next })
+        // StarterKit's TrailingNode appends a paragraph on any transaction
+        // when the doc ends with a non-paragraph node. A decoration refresh
+        // must never mutate the document, so opt out of that append.
+        .setMeta('skipTrailingNode', true),
+    )
+  }, [editor, availableNotes, hasAvailableNotes])
 
   // The blank space below the last line should behave like the document:
   // clicking it puts the caret at the end instead of doing nothing.
