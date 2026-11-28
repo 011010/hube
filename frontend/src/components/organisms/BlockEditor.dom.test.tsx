@@ -8,6 +8,7 @@ import { exitSuggestion } from '@tiptap/suggestion'
 import type { NoteTitleEntry } from '../../utils/linkTitles'
 import { BlockEditor } from './BlockEditor'
 import { noteLinkSuggestKey } from './BlockEditor/extensions/noteLinkSuggest'
+import { NOTE_LINK_LISTBOX_ID } from './BlockEditor/suggestionIds'
 
 // Capture the instance the real hook creates without changing BlockEditor.
 const captured = vi.hoisted(() => ({ editor: null as Editor | null }))
@@ -73,7 +74,7 @@ describe('BlockEditor wikilink suggestions', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
     expect(document.querySelector('[role="listbox"]')).toBeNull()
-    expect(editor!.view.dom.hasAttribute('aria-expanded')).toBe(false)
+    expect(editor!.view.dom.hasAttribute('aria-controls')).toBe(false)
 
     // Titles arrive later; the editor instance must survive the rerender.
     await render([{ id: 'a', title: 'Alpha' }])
@@ -88,7 +89,9 @@ describe('BlockEditor wikilink suggestions', () => {
 
     expect(document.querySelector('[role="listbox"]')).not.toBeNull()
     expect(document.body.textContent).toContain('Alpha')
-    expect(editor!.view.dom.getAttribute('aria-expanded')).toBe('true')
+    expect(editor!.view.dom.getAttribute('aria-controls')).toBe(NOTE_LINK_LISTBOX_ID)
+    // A contenteditable textbox must not carry aria-expanded.
+    expect(editor!.view.dom.hasAttribute('aria-expanded')).toBe(false)
 
     // Dismiss before the afterEach unmount: unmounting the dropdown root from
     // another root's unmount cleanup is outside act's synchronous scope and
@@ -99,5 +102,56 @@ describe('BlockEditor wikilink suggestions', () => {
       await new Promise((resolve) => setTimeout(resolve, 0))
     })
     expect(document.querySelector('[role="listbox"]')).toBeNull()
+  })
+
+  it('re-decorates links when titles change, without recreating the editor', async () => {
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+    const onChange = vi.fn()
+    const value = JSON.stringify({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [{ type: 'text', text: 'Links to [[Target]].' }],
+        },
+      ],
+    })
+
+    const render = async (availableNotes?: NoteTitleEntry[]) => {
+      await act(async () => {
+        root!.render(
+          <BlockEditor value={value} onChange={onChange} availableNotes={availableNotes} />,
+        )
+      })
+    }
+
+    // Enabled, but no titles yet: the link renders unresolved.
+    await render([])
+    const editor = captured.editor
+    expect(editor).not.toBeNull()
+    expect(container.querySelector('.note-link--unresolved')?.textContent).toBe('[[Target]]')
+    expect(container.querySelector('[data-note-id]')).toBeNull()
+
+    // Titles arrive: the SAME editor instance re-resolves the span. This is
+    // the guard for BlockEditor's refresh dispatch, not for the plugin.
+    await render([{ id: 'target', title: 'Target' }])
+    expect(captured.editor).toBe(editor)
+    const resolved = container.querySelector('.note-link')
+    expect(resolved?.textContent).toBe('[[Target]]')
+    expect(resolved?.classList.contains('note-link--unresolved')).toBe(false)
+    expect(resolved?.getAttribute('data-note-id')).toBe('target')
+
+    // Undefined titles disable decorations entirely (null semantics)...
+    await render()
+    expect(captured.editor).toBe(editor)
+    expect(container.querySelector('.note-link')).toBeNull()
+
+    // ...while an empty list re-enables them as unresolved.
+    await render([])
+    expect(captured.editor).toBe(editor)
+    expect(container.querySelector('.note-link--unresolved')?.textContent).toBe('[[Target]]')
+    expect(container.querySelector('[data-note-id]')).toBeNull()
   })
 })

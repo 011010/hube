@@ -1,7 +1,7 @@
 # Note Links: Backlinks and `[[` Autocomplete Design
 
 Date: 2026-11-28
-Status: Proposed
+Status: Implemented on feat/note-links
 
 ## Overview
 
@@ -68,25 +68,34 @@ Two sources, unioned and deduped by `note_id` (resolved wins):
 
 1. **Resolved links**: `note_links WHERE target_note_id = ?` joined to `notes`
    for the title.
-2. **Mentions**: `notes WHERE content LIKE '%[[<title>]]%' AND id != self`.
-   This closes a real correctness gap: `storeLinks` drops references whose
-   target does not exist *at write time*. Write `[[Future]]` today, create
-   "Future" tomorrow, and `note_links` never records the link — but the
-   mention scan finds it. LIKE's ASCII case-insensitivity is a feature here:
-   it surfaces near-miss links as `resolved: false`.
+2. **Mentions**: a Go-side Unicode case-fold scan over the `content` of every
+   other note. The needle is `[[<title>]]` lowercased with `unicode.ToLower`
+   and the haystack is folded the same way before matching (`indexFold`). This
+   closes a real correctness gap: `storeLinks` drops references whose target
+   does not exist *at write time*. Write `[[Future]]` today, create "Future"
+   tomorrow, and `note_links` never records the link — but the mention scan
+   finds it. Case-insensitivity is a feature here: it surfaces near-miss
+   links as `resolved: false`. `LIKE` was rejected because SQLite folds ASCII
+   only (`[[école]]` would miss `École`); the scan is the same full-table read
+   either way, so folding all of Unicode costs nothing extra.
 
 Details:
 
-- `LIKE` escapes `%` and `_` in the title (`ESCAPE '\'`). Brackets are not
-  LIKE wildcards in SQLite, so they need no escaping.
 - The scan reads the `content` column (plain text derived from blocks on every
   save), not the blocks JSON.
+- The needle is exact — `[[` + title + `]]`, no whitespace padding — so a
+  padded link (`[[ Target ]]`) is only found once `note_links` resolves it.
+  Decorations trim and resolve the padded form; see Known Limitations.
+- No SQL pattern escaping is needed: matching is a plain substring scan in Go,
+  so `%` and `_` in a title are literal.
 - Snippet: up to 80 characters on each side of the first `[[title]]`
   occurrence, ellipsized. Pure helper, table-tested.
 - Excludes self-links (`storeLinks` already skips them; the scan repeats the
   guard).
 - Repository method `FindBacklinks(ctx, noteID) ([]note.Backlink, error)`;
-  service pass-through; `404` for a missing note. No schema migration.
+  service pass-through; `404` with `note not found` for a missing note. Adds
+  `014_note_links_target_index.sql` (an index on `note_links.target_note_id`)
+  to keep the resolved query cheap; no table or column changes.
 
 ## Feature 4: backlinks panel
 
@@ -133,6 +142,15 @@ Details:
 - Unresolved-link auto-creation ("create note from dangling link").
 - A lightweight title-index endpoint.
 - Outgoing-links panel (the graph already shows it).
+
+## Known Limitations
+
+- Mention matching is whitespace-sensitive: a padded link (`[[ Target ]]`)
+  trims and resolves in the editor, but the mention needle is the exact
+  `[[Target]]`, so the padded form is not found by the mention scan. It still
+  appears in backlinks once `note_links` has a row for it.
+- Decorations and the `[[` autocomplete skip code blocks: a wikilink inside a
+  fence stays literal.
 
 ## Follow-Ups
 

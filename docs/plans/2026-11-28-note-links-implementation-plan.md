@@ -166,10 +166,12 @@ cases: `[[A]]`, `[[A]] and [[B]]`, `[[`, `[[A`, `[[]]`, `[[A]]]]`).
   the component — match how `BlockEditor` styles task lists today).
 - Resolved vs unresolved resolved against the `availableNotes` prop (title →
   id map).
-- Click: the plugin implements `handleMouseDown` over a resolved decoration's
-  range → `props.onOpenNote(id)`; unresolved clicks are no-ops. Cursor
-  placement still works (the handler returns false unless a resolved link
-  span is hit).
+- Click: the plugin implements `handleClick` over a resolved decoration's
+  range → `props.onOpenNote(id)`; unresolved clicks are no-ops. ProseMirror
+  has no `handleMouseDown` plugin prop (the design draft said
+  `handleMouseDown`); `handleClick` provides the same `(view, pos, event)`
+  contract. Cursor placement still works (the handler returns false unless a
+  resolved link span is hit).
 - Recompute on prop changes (title list identity).
 
 **`BlockEditor` props grow:** `availableNotes?: { id: string; title: string }[]`, `onOpenNote?: (id: string) => void`. When `availableNotes` is undefined, the extension still decorates (all unresolved) but never opens.
@@ -205,9 +207,11 @@ installed source whether the trigger matcher supports a multi-char/regex
 matcher route the utility provides. Report what you found. A hand-rolled
 plugin is NOT the fallback.
 
-**`useNoteTitles()`:** query over the existing list endpoint, select
-`id`+`title` only, enabled while the editor is mounted (the panel passes the
-data down as `availableNotes` — reuse it, do not add a second query).
+**`useNoteTitles(enabled = true)`:** query over the existing list endpoint,
+select `id`+`title` only, enabled while the editor is mounted (the panel
+passes the data down as `availableNotes` — reuse it, do not add a second
+query). The `enabled` parameter defaults to `true`; `NoteEditorPanel` calls
+`useNoteTitles()` with no argument.
 
 **Suggestion config:**
 
@@ -228,8 +232,11 @@ data down as `availableNotes` — reuse it, do not add a second query).
   follow-up.
 
 **Integration:** register the extension in `BlockEditor`'s `extensions` array
-behind the `availableNotes` prop (skip when undefined — pure view mode, e.g.
-if reuse elsewhere ever drops the prop).
+unconditionally, like the decorations extension. A `getEnabled` getter gates
+it on `availableNotes !== undefined`: titles that arrive after mount enable
+the dropdown without recreating the editor, and a host that never opts in
+stays inactive. (The original plan skipped registration when undefined; that
+would recreate the editor when the first titles query resolved.)
 
 **Verify:**
 

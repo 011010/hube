@@ -39,7 +39,7 @@ export function SuggestionDropdown({
     <div className="w-72 max-w-[calc(100vw-1rem)] overflow-hidden rounded-lg border border-border bg-surface-card py-1 text-sm shadow-lg">
       {/* Outside the listbox: it is a status message, not an option. */}
       {items.length === 0 && (
-        <p role="presentation" className="px-3 py-2 text-xs text-text-muted">
+        <p role="status" className="px-3 py-2 text-xs text-text-muted">
           {loading ? 'Searching…' : 'No notes found'}
         </p>
       )}

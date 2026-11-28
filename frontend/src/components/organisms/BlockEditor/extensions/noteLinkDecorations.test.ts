@@ -17,6 +17,7 @@ const schema = new Schema({
     hardBreak: { group: 'inline', inline: true, selectable: false },
     bulletList: { group: 'block', content: 'listItem+' },
     listItem: { content: 'paragraph+' },
+    codeBlock: { group: 'block', content: 'text*', marks: '', code: true },
   },
 })
 
@@ -90,6 +91,18 @@ describe('findNoteLinkDecorations', () => {
     expect(findNoteLinkDecorations(doc, new Map([['A', 'note-a']]))).toEqual([
       link(1, 6, 'A', 'note-a'),
       link(11, 16, 'B'),
+    ])
+  })
+
+  it('does not decorate links inside a code block', () => {
+    const doc = document(
+      paragraph(schema.text('[[A]]')),
+      schema.node('codeBlock', null, [schema.text('[[A]]')]),
+    )
+    // Only the paragraph's link decorates; code stays literal, matching the
+    // autocomplete's codeBlock guard.
+    expect(findNoteLinkDecorations(doc, new Map([['A', 'note-a']]))).toEqual([
+      link(1, 6, 'A', 'note-a'),
     ])
   })
 })

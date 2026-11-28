@@ -217,7 +217,8 @@ describe('createSuggestionRenderer', () => {
 
     act(() => renderer.onStart(props))
 
-    expect(editorDOM.getAttribute('aria-expanded')).toBe('true')
+    // The editor is a textbox: aria-expanded is invalid and never set.
+    expect(editorDOM.hasAttribute('aria-expanded')).toBe(false)
     expect(editorDOM.getAttribute('aria-controls')).toBe(NOTE_LINK_LISTBOX_ID)
     expect(editorDOM.getAttribute('aria-activedescendant')).toBe(noteLinkOptionId(0))
     expect(document.getElementById(NOTE_LINK_LISTBOX_ID)).not.toBeNull()
@@ -230,7 +231,6 @@ describe('createSuggestionRenderer', () => {
 
     act(() => renderer.onExit(props))
 
-    expect(editorDOM.hasAttribute('aria-expanded')).toBe(false)
     expect(editorDOM.hasAttribute('aria-controls')).toBe(false)
     expect(editorDOM.hasAttribute('aria-activedescendant')).toBe(false)
   })
@@ -249,7 +249,6 @@ describe('createSuggestionRenderer', () => {
 
     // The listbox is still open, but there is no row to point at.
     expect(editorDOM.hasAttribute('aria-activedescendant')).toBe(false)
-    expect(editorDOM.getAttribute('aria-expanded')).toBe('true')
     expect(editorDOM.getAttribute('aria-controls')).toBe(NOTE_LINK_LISTBOX_ID)
     expect(document.body.textContent).toContain('No notes found')
   })
@@ -262,6 +261,8 @@ describe('createSuggestionRenderer', () => {
 
     act(() => renderer.onStart(loading))
     expect(document.body.textContent).toContain('Searching…')
+    // Announced as a status message, outside the listbox.
+    expect(document.querySelector('[role="status"]')?.textContent).toBe('Searching…')
     expect(document.querySelector('[role="option"]')).toBeNull()
 
     act(() => renderer.onUpdate(loaded))
@@ -479,7 +480,7 @@ describe('NoteLinkSuggest', () => {
     })
 
     expect(document.querySelector('[role="listbox"]')).not.toBeNull()
-    expect(created.view.dom.getAttribute('aria-expanded')).toBe('true')
+    expect(created.view.dom.getAttribute('aria-controls')).toBe(NOTE_LINK_LISTBOX_ID)
 
     await act(async () => {
       document.body.dispatchEvent(
@@ -489,7 +490,7 @@ describe('NoteLinkSuggest', () => {
     })
 
     expect(document.querySelector('[role="listbox"]')).toBeNull()
-    expect(created.view.dom.hasAttribute('aria-expanded')).toBe(false)
+    expect(created.view.dom.hasAttribute('aria-controls')).toBe(false)
   })
 
   it('replaces the trigger range with plain text the decoration can resolve', async () => {

@@ -869,7 +869,7 @@ func TestNoteBacklinks_MissingNote(t *testing.T) {
 	assert.Equal(t, "application/json", resp.Header.Get("Content-Type"))
 	var body map[string]string
 	mustDecode(t, resp, &body)
-	assert.Equal(t, "internal server error", body["error"])
+	assert.Equal(t, "note not found", body["error"])
 }
 
 func TestNoteBacklinks_Empty(t *testing.T) {

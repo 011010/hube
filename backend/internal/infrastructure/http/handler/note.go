@@ -100,7 +100,7 @@ func (h *NoteHandler) getBacklinks(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if backlinks == nil {
-		writeError(w, http.StatusNotFound, nil)
+		writeError(w, http.StatusNotFound, errors.New("note not found"))
 		return
 	}
 	writeJSON(w, http.StatusOK, backlinks)

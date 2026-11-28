@@ -68,6 +68,10 @@ export function findNoteLinkDecorations(
   const links: NoteLinkDecoration[] = []
 
   doc.descendants((node, pos) => {
+    // Code blocks stay literal, matching the autocomplete guard: `[[` inside
+    // a fence is code, not a link. Returning false skips the block's children.
+    if (node.type.name === 'codeBlock') return false
+
     const text = node.text
     if (!node.isText || !text) return
 

@@ -106,9 +106,10 @@ export function createSuggestionRenderer(): NoteLinkSuggestionRenderer {
 
   /**
    * The listbox lives in a host outside the editor, so the contenteditable
-   * must point at the active option explicitly. `aria-expanded`/`aria-controls`
-   * are set for the whole active cycle, `aria-activedescendant` only while a
-   * row exists.
+   * must point at the active option explicitly. `aria-controls` is set for the
+   * whole active cycle, `aria-activedescendant` only while a row exists.
+   * `aria-expanded` is not set: the editor is a `textbox`, where that
+   * attribute is invalid.
    */
   const syncActiveDescendant = () => {
     if (!editorDOM) return
@@ -148,7 +149,6 @@ export function createSuggestionRenderer(): NoteLinkSuggestionRenderer {
     detach = null
 
     if (editorDOM) {
-      editorDOM.removeAttribute('aria-expanded')
       editorDOM.removeAttribute('aria-controls')
       editorDOM.removeAttribute('aria-activedescendant')
       editorDOM = null
@@ -166,7 +166,6 @@ export function createSuggestionRenderer(): NoteLinkSuggestionRenderer {
       selected = 0
 
       editorDOM = props.editor.view.dom
-      editorDOM.setAttribute('aria-expanded', 'true')
       editorDOM.setAttribute('aria-controls', NOTE_LINK_LISTBOX_ID)
 
       // The utility appends this host, positions it against the caret with
