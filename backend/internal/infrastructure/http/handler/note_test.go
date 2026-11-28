@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	appnote "github.com/husari/hube/internal/application/note"
+	"github.com/husari/hube/internal/domain/note"
 	"github.com/husari/hube/internal/infrastructure/external"
 	"github.com/stretchr/testify/assert"
 )
@@ -763,4 +764,129 @@ func TestNote_Clip_NotConfigured(t *testing.T) {
 		t.Fatalf("decode body: %v", err)
 	}
 	assert.Equal(t, "clip not configured", body["error"])
+}
+
+// createNoteWithText posts a note whose blocks hold a single paragraph with
+// text, returning the created note's id. text may contain [[Title]] links.
+func createNoteWithText(t *testing.T, srv *httptest.Server, title, text string) string {
+	t.Helper()
+
+	blocks, err := json.Marshal(map[string]any{
+		"type": "doc",
+		"content": []any{
+			map[string]any{
+				"type": "paragraph",
+				"content": []any{
+					map[string]any{"type": "text", "text": text},
+				},
+			},
+		},
+	})
+	if err != nil {
+		t.Fatalf("marshal blocks: %v", err)
+	}
+	payload, err := json.Marshal(map[string]any{"title": title, "blocks": string(blocks)})
+	if err != nil {
+		t.Fatalf("marshal note payload: %v", err)
+	}
+
+	resp := mustPost(t, srv.URL+"/api/v1/notes", string(payload))
+	if resp.StatusCode != http.StatusCreated {
+		resp.Body.Close()
+		t.Fatalf("create note %q: status %d, want %d", title, resp.StatusCode, http.StatusCreated)
+	}
+	var created map[string]any
+	mustDecode(t, resp, &created)
+	id, _ := created["id"].(string)
+	if id == "" {
+		t.Fatalf("create note %q: missing id in response %#v", title, created)
+	}
+	return id
+}
+
+func TestNoteBacklinks_ResolvedLink(t *testing.T) {
+	srv := newTestServer(t)
+	targetID := createNoteWithText(t, srv, "B Title", "")
+	sourceID := createNoteWithText(t, srv, "A Title", "See [[B Title]] for details.")
+
+	resp := mustGet(t, resourceURL(srv.URL, "notes", targetID)+"/backlinks")
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	var backlinks []note.Backlink
+	mustDecode(t, resp, &backlinks)
+
+	if assert.Len(t, backlinks, 1) {
+		assert.Equal(t, sourceID, backlinks[0].NoteID)
+		assert.Equal(t, "A Title", backlinks[0].Title)
+		assert.True(t, backlinks[0].Resolved, "expected resolved link")
+		assert.NotEmpty(t, backlinks[0].Snippet)
+		assert.Contains(t, backlinks[0].Snippet, "[[B Title]]")
+	}
+}
+
+func TestNoteBacklinks_MentionBeforeTarget(t *testing.T) {
+	srv := newTestServer(t)
+	sourceID := createNoteWithText(t, srv, "C Title", "Draft reference to [[D Title]].")
+	targetID := createNoteWithText(t, srv, "D Title", "")
+
+	resp := mustGet(t, resourceURL(srv.URL, "notes", targetID)+"/backlinks")
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	var backlinks []note.Backlink
+	mustDecode(t, resp, &backlinks)
+
+	if assert.Len(t, backlinks, 1) {
+		assert.Equal(t, sourceID, backlinks[0].NoteID)
+		assert.Equal(t, "C Title", backlinks[0].Title)
+		assert.False(t, backlinks[0].Resolved, "mention written before the target existed is unresolved")
+		assert.NotEmpty(t, backlinks[0].Snippet)
+	}
+}
+
+func TestNoteBacklinks_DeduplicatesResolvedAndMention(t *testing.T) {
+	srv := newTestServer(t)
+	targetID := createNoteWithText(t, srv, "B Title", "")
+	// Writing [[B Title]] in blocks stores both a note_links row and the plain
+	// mention in content; the endpoint must list the source once.
+	sourceID := createNoteWithText(t, srv, "A Title", "See [[B Title]].")
+
+	resp := mustGet(t, resourceURL(srv.URL, "notes", targetID)+"/backlinks")
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	var backlinks []note.Backlink
+	mustDecode(t, resp, &backlinks)
+
+	if assert.Len(t, backlinks, 1, "expected one entry for a note that both links and mentions") {
+		assert.Equal(t, sourceID, backlinks[0].NoteID)
+		assert.True(t, backlinks[0].Resolved)
+	}
+}
+
+func TestNoteBacklinks_MissingNote(t *testing.T) {
+	srv := newTestServer(t)
+
+	resp := mustGet(t, resourceURL(srv.URL, "notes", "does-not-exist")+"/backlinks")
+	defer resp.Body.Close()
+	assert.Equal(t, http.StatusNotFound, resp.StatusCode)
+}
+
+func TestNoteBacklinks_Empty(t *testing.T) {
+	srv := newTestServer(t)
+	id := createNoteWithText(t, srv, "Lonely", "No links here.")
+
+	resp := mustGet(t, resourceURL(srv.URL, "notes", id)+"/backlinks")
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	var backlinks []note.Backlink
+	mustDecode(t, resp, &backlinks)
+	assert.NotNil(t, backlinks, "expected [] rather than null for a note with no backlinks")
+	assert.Empty(t, backlinks)
+}
+
+func TestNoteBacklinks_SelfReferenceExcluded(t *testing.T) {
+	srv := newTestServer(t)
+	id := createNoteWithText(t, srv, "Self Note", "This note links to [[Self Note]].")
+
+	resp := mustGet(t, resourceURL(srv.URL, "notes", id)+"/backlinks")
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	var backlinks []note.Backlink
+	mustDecode(t, resp, &backlinks)
+	assert.NotNil(t, backlinks)
+	assert.Empty(t, backlinks, "a note must not appear in its own backlinks")
 }

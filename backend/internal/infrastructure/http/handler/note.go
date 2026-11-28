@@ -32,6 +32,7 @@ func (h *NoteHandler) Routes() func(chi.Router) {
 		r.Post("/clip", h.clip)
 		r.Post("/", h.create)
 		r.Get("/{id}", h.get)
+		r.Get("/{id}/backlinks", h.getBacklinks)
 		r.Get("/{id}/export", h.exportAgent)
 		r.Get("/{id}/properties", h.getProperties)
 		r.Put("/{id}", h.update)
@@ -87,6 +88,22 @@ func (h *NoteHandler) get(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, n)
+}
+
+// getBacklinks lists the notes referencing the requested note. The service
+// signals a missing note with a nil slice; an existing note with no backlinks
+// is a non-nil empty slice and serializes as [].
+func (h *NoteHandler) getBacklinks(w http.ResponseWriter, r *http.Request) {
+	backlinks, err := h.svc.Backlinks(r.Context(), chi.URLParam(r, "id"))
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	if backlinks == nil {
+		writeError(w, http.StatusNotFound, nil)
+		return
+	}
+	writeJSON(w, http.StatusOK, backlinks)
 }
 
 func (h *NoteHandler) exportAgent(w http.ResponseWriter, r *http.Request) {
