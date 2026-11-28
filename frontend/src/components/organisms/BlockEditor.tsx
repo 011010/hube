@@ -87,16 +87,14 @@ export function BlockEditor({
           getNotes: () => buildTitleMap(availableNotes),
           getOnOpenNote,
         }),
-        // The suggestion utility has no disabled mode, so a host that does
-        // not opt in (`availableNotes` undefined, pure view reuse) simply
-        // does not get the extension.
-        ...(availableNotes
-          ? [
-              NoteLinkSuggest.configure({
-                getNotes: () => getAvailableNotes() ?? [],
-              }),
-            ]
-          : []),
+        // Registered unconditionally, like the decorations extension. A host
+        // that does not opt in (`availableNotes` undefined) stays inactive
+        // through `getEnabled`, so titles that arrive after mount enable the
+        // dropdown without recreating the editor.
+        NoteLinkSuggest.configure({
+          getNotes: () => getAvailableNotes() ?? [],
+          getEnabled: () => getAvailableNotes() !== undefined,
+        }),
       ],
       content: parseContent(value),
       editorProps: {

@@ -7,6 +7,7 @@ import type { EditorView } from '@tiptap/pm/view'
 import StarterKit from '@tiptap/starter-kit'
 import type { SuggestionProps } from '@tiptap/suggestion'
 import type { NoteTitleEntry } from '../../../../utils/linkTitles'
+import { NOTE_LINK_LISTBOX_ID, noteLinkOptionId } from '../suggestionIds'
 import { NoteLinkDecorations } from './noteLinkDecorations'
 import {
   createSuggestionRenderer,
@@ -24,9 +25,10 @@ function suggestionProps(
   command: (item: NoteTitleEntry) => void,
   items: NoteTitleEntry[],
   overrides: Partial<SuggestionProps<NoteTitleEntry, NoteTitleEntry>> = {},
+  editorDOM: HTMLElement = document.createElement('div'),
 ): SuggestionProps<NoteTitleEntry, NoteTitleEntry> {
   return {
-    editor: {} as Editor,
+    editor: { view: { dom: editorDOM } } as unknown as Editor,
     range: { from: 1, to: 3 },
     query: '',
     text: '[[',
@@ -38,7 +40,11 @@ function suggestionProps(
     offset: { mainAxis: 4, crossAxis: 0 },
     flip: true,
     floatingUi: { placement: 'bottom-start', strategy: 'absolute', middleware: [] },
-    mount: () => () => {},
+    // Emulates the utility's createMount: append the host, return cleanup.
+    mount: (element: HTMLElement) => {
+      document.body.appendChild(element)
+      return () => element.remove()
+    },
     loading: false,
     ...overrides,
   }
@@ -174,6 +180,76 @@ describe('createSuggestionRenderer', () => {
     expect(command).not.toHaveBeenCalled()
   })
 
+  it('mounts the host through the utility and detaches it on exit', () => {
+    const renderer = makeRenderer()
+    const command = vi.fn()
+    const hosts: HTMLElement[] = []
+    const detach = vi.fn()
+    const props = suggestionProps(command, [note('a', 'Alpha')], {
+      mount: (element) => {
+        hosts.push(element)
+        document.body.appendChild(element)
+        return () => {
+          detach()
+          element.remove()
+        }
+      },
+    })
+
+    act(() => renderer.onStart(props))
+
+    expect(hosts).toHaveLength(1)
+    expect(hosts[0].isConnected).toBe(true)
+    expect(hosts[0].querySelector('[role="listbox"]')).not.toBeNull()
+
+    act(() => renderer.onExit(props))
+
+    expect(detach).toHaveBeenCalledTimes(1)
+    expect(hosts[0].isConnected).toBe(false)
+  })
+
+  it('wires the contenteditable ARIA state and moves the active descendant', () => {
+    const renderer = makeRenderer()
+    const command = vi.fn()
+    const items = [note('a', 'Alpha'), note('b', 'Beta')]
+    const editorDOM = document.createElement('div')
+    const props = suggestionProps(command, items, {}, editorDOM)
+
+    act(() => renderer.onStart(props))
+
+    expect(editorDOM.getAttribute('aria-expanded')).toBe('true')
+    expect(editorDOM.getAttribute('aria-controls')).toBe(NOTE_LINK_LISTBOX_ID)
+    expect(editorDOM.getAttribute('aria-activedescendant')).toBe(noteLinkOptionId(0))
+    expect(document.getElementById(NOTE_LINK_LISTBOX_ID)).not.toBeNull()
+
+    const event = new KeyboardEvent('keydown', { key: 'ArrowDown', cancelable: true })
+    act(() => {
+      renderer.onKeyDown({ view: {} as EditorView, event, range: props.range })
+    })
+    expect(editorDOM.getAttribute('aria-activedescendant')).toBe(noteLinkOptionId(1))
+
+    act(() => renderer.onExit(props))
+
+    expect(editorDOM.hasAttribute('aria-expanded')).toBe(false)
+    expect(editorDOM.hasAttribute('aria-controls')).toBe(false)
+    expect(editorDOM.hasAttribute('aria-activedescendant')).toBe(false)
+  })
+
+  it('shows a search status instead of the empty state while loading', () => {
+    const renderer = makeRenderer()
+    const command = vi.fn()
+    const loading = suggestionProps(command, [], { loading: true })
+    const loaded = suggestionProps(command, [note('a', 'Alpha')])
+
+    act(() => renderer.onStart(loading))
+    expect(document.body.textContent).toContain('Searching…')
+    expect(document.querySelector('[role="option"]')).toBeNull()
+
+    act(() => renderer.onUpdate(loaded))
+    expect(document.body.textContent).not.toContain('Searching…')
+    expect(optionTitles()).toEqual(['Alpha'])
+  })
+
   it('re-renders with fresh items and survives updates after exit', () => {
     const renderer = makeRenderer()
     const command = vi.fn()
@@ -269,6 +345,55 @@ describe('NoteLinkSuggest', () => {
     ).toBeNull()
   })
 
+  it('takes the last trigger when a closed link precedes a new one', () => {
+    const created = createEditor({
+      type: 'doc',
+      content: [
+        { type: 'paragraph', content: [{ type: 'text', text: 'x [[A]] y [[B' }] },
+      ],
+    })
+    const end = created.state.doc.content.size - 1
+
+    expect(
+      findWikiLinkMatch({
+        char: '[[',
+        allowSpaces: false,
+        allowToIncludeChar: false,
+        allowedPrefixes: null,
+        startOfLine: false,
+        $position: created.state.doc.resolve(end),
+      }),
+    ).toEqual({ range: { from: 11, to: end }, query: 'B', text: '[[B' })
+  })
+
+  it('stops at a hard break', () => {
+    const created = createEditor({
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            { type: 'text', text: '[[First' },
+            { type: 'hardBreak' },
+            { type: 'text', text: 'Second' },
+          ],
+        },
+      ],
+    })
+    const end = created.state.doc.content.size - 1
+
+    expect(
+      findWikiLinkMatch({
+        char: '[[',
+        allowSpaces: false,
+        allowToIncludeChar: false,
+        allowedPrefixes: null,
+        startOfLine: false,
+        $position: created.state.doc.resolve(end),
+      }),
+    ).toBeNull()
+  })
+
   it('does not activate inside a code block', async () => {
     const created = createEditor({
       type: 'doc',
@@ -300,7 +425,7 @@ describe('NoteLinkSuggest', () => {
     expect(document.querySelector('[role="listbox"]')).toBeNull()
   })
 
-  it('opens a portal outside a code block and cleans it up on editor destroy', async () => {
+  it('mounts outside a code block and cleans up on editor destroy', async () => {
     const created = createEditor({
       type: 'doc',
       content: [{ type: 'paragraph', content: [{ type: 'text', text: '[[Al' }] }],
@@ -320,6 +445,32 @@ describe('NoteLinkSuggest', () => {
     act(() => created.destroy())
     editor = null
     expect(document.querySelector('[role="listbox"]')).toBeNull()
+  })
+
+  it('dismisses when the pointer goes down outside the popup and editor', async () => {
+    const created = createEditor({
+      type: 'doc',
+      content: [{ type: 'paragraph', content: [{ type: 'text', text: '[[Al' }] }],
+    })
+
+    await act(async () => {
+      created.commands.setTextSelection(created.state.doc.content.size - 1)
+      await Promise.resolve()
+      await Promise.resolve()
+    })
+
+    expect(document.querySelector('[role="listbox"]')).not.toBeNull()
+    expect(created.view.dom.getAttribute('aria-expanded')).toBe('true')
+
+    await act(async () => {
+      document.body.dispatchEvent(
+        new MouseEvent('pointerdown', { bubbles: true, cancelable: true }),
+      )
+      await Promise.resolve()
+    })
+
+    expect(document.querySelector('[role="listbox"]')).toBeNull()
+    expect(created.view.dom.hasAttribute('aria-expanded')).toBe(false)
   })
 
   it('replaces the trigger range with plain text the decoration can resolve', async () => {

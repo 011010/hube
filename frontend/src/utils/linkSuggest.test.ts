@@ -45,6 +45,33 @@ describe('filterNoteTitles', () => {
     expect(titles(filterNoteTitles(notes, 'alp'))).toEqual(['Alpha', 'Alphabet', 'My Alpha'])
   })
 
+  it('puts an exact-prefix match ahead of an alphabetically earlier substring', () => {
+    // Alphabetically "Alpha zeta" comes first; the prefix match must win.
+    const notes = [note('a', 'Alpha zeta'), note('b', 'zeta')]
+
+    expect(titles(filterNoteTitles(notes, 'zeta'))).toEqual(['zeta', 'Alpha zeta'])
+  })
+
+  it('drops titles the wikilink syntax cannot represent', () => {
+    const notes = [
+      note('ok', 'Valid'),
+      note('open', 'a[[b'),
+      note('close', 'a]]b'),
+      note('nl', 'a\nb'),
+      note('cr', 'a\rb'),
+    ]
+
+    expect(titles(filterNoteTitles(notes, ''))).toEqual(['Valid'])
+  })
+
+  it('collapses duplicate titles to the last note, matching the title map', () => {
+    const notes = [note('first', 'Duplicate'), note('second', 'Duplicate')]
+
+    const result = filterNoteTitles(notes, 'dup')
+
+    expect(result).toEqual([{ id: 'second', title: 'Duplicate' }])
+  })
+
   it('caps the result, including the empty-query list', () => {
     const notes = Array.from({ length: NOTE_TITLE_LIMIT + 5 }, (_, index) =>
       note(`n${index}`, `Note ${String(index).padStart(2, '0')}`),

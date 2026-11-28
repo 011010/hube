@@ -8,10 +8,13 @@ import type {
   SuggestionProps,
   Trigger,
 } from '@tiptap/suggestion'
-import { createPortal } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { filterNoteTitles } from '../../../../utils/linkSuggest'
 import type { NoteTitleEntry } from '../../../../utils/linkTitles'
+import {
+  NOTE_LINK_LISTBOX_ID,
+  noteLinkOptionId,
+} from '../suggestionIds'
 import { SuggestionDropdown } from '../SuggestionDropdown'
 
 /** The wikilink opener, and the only trigger this suggestion reacts to. */
@@ -25,6 +28,13 @@ export interface NoteLinkSuggestOptions {
    * the initial render (the notes query resolves asynchronously).
    */
   getNotes: () => NoteTitleEntry[]
+  /**
+   * Whether the host opted into suggestions. `BlockEditor` uses this to keep
+   * the extension registered even when `availableNotes` starts undefined, so
+   * titles that arrive later enable the dropdown without recreating the
+   * editor.
+   */
+  getEnabled: () => boolean
 }
 
 /**
@@ -76,14 +86,17 @@ export interface NoteLinkSuggestionRenderer {
 /**
  * Creates the render object for the suggestion utility. The utility calls
  * `render()` once per editor, then drives this object for every open/close
- * cycle. The dropdown is rendered through a portal into `document.body` and
- * positioned with fixed coordinates from `clientRect()`.
+ * cycle. `props.mount` owns the host element: it appends it to the document,
+ * anchors it to the caret (Floating UI + autoUpdate), and dismisses the
+ * suggestion on an outside pointerdown. This renderer only owns the React
+ * root inside that host.
  */
 export function createSuggestionRenderer(): NoteLinkSuggestionRenderer {
   let current: SuggestionProps<NoteTitleEntry, NoteTitleEntry> | null = null
   let selected = 0
-  let host: HTMLDivElement | null = null
   let root: Root | null = null
+  let detach: (() => void) | null = null
+  let editorDOM: HTMLElement | null = null
 
   const choose = (index: number) => {
     const item = current?.items[index]
@@ -91,36 +104,58 @@ export function createSuggestionRenderer(): NoteLinkSuggestionRenderer {
     current?.command(item)
   }
 
+  /**
+   * The listbox lives in a host outside the editor, so the contenteditable
+   * must point at the active option explicitly. `aria-expanded`/`aria-controls`
+   * are set for the whole active cycle, `aria-activedescendant` only while a
+   * row exists.
+   */
+  const syncActiveDescendant = () => {
+    if (!editorDOM) return
+    if (current && current.items.length > 0) {
+      editorDOM.setAttribute('aria-activedescendant', noteLinkOptionId(selected))
+    } else {
+      editorDOM.removeAttribute('aria-activedescendant')
+    }
+  }
+
   const paint = () => {
     if (!root || !current) return
     const props = current
 
+    syncActiveDescendant()
     root.render(
-      createPortal(
-        <SuggestionDropdown
-          items={props.items}
-          selectedIndex={selected}
-          rect={props.clientRect?.() ?? null}
-          onSelect={choose}
-          onHover={(index) => {
-            if (index === selected) return
-            selected = index
-            paint()
-          }}
-        />,
-        document.body,
-      ),
+      <SuggestionDropdown
+        items={props.items}
+        selectedIndex={selected}
+        loading={props.loading}
+        onSelect={choose}
+        onHover={(index) => {
+          if (index === selected) return
+          selected = index
+          paint()
+        }}
+      />,
     )
   }
 
   const destroy = () => {
     const mounted = root
+    const unmountHost = detach
     root = null
     current = null
     selected = 0
-    if (mounted) mounted.unmount()
-    host?.remove()
-    host = null
+    detach = null
+
+    if (editorDOM) {
+      editorDOM.removeAttribute('aria-expanded')
+      editorDOM.removeAttribute('aria-controls')
+      editorDOM.removeAttribute('aria-activedescendant')
+      editorDOM = null
+    }
+
+    mounted?.unmount()
+    unmountHost?.()
   }
 
   return {
@@ -129,7 +164,18 @@ export function createSuggestionRenderer(): NoteLinkSuggestionRenderer {
       destroy()
       current = props
       selected = 0
-      host = document.createElement('div')
+
+      editorDOM = props.editor.view.dom
+      editorDOM.setAttribute('aria-expanded', 'true')
+      editorDOM.setAttribute('aria-controls', NOTE_LINK_LISTBOX_ID)
+
+      // The utility appends this host, positions it against the caret with
+      // Floating UI, keeps it anchored on scroll/resize, and dismisses on an
+      // outside pointerdown. It removes the host again from the returned
+      // unmount function.
+      const host = document.createElement('div')
+      host.style.zIndex = '50'
+      detach = props.mount(host)
       root = createRoot(host)
       paint()
     },
@@ -180,11 +226,12 @@ export const NoteLinkSuggest = Extension.create<NoteLinkSuggestOptions>({
   addOptions() {
     return {
       getNotes: () => [],
+      getEnabled: () => true,
     }
   },
 
   addProseMirrorPlugins() {
-    const { getNotes } = this.options
+    const { getNotes, getEnabled } = this.options
 
     return [
       Suggestion<NoteTitleEntry, NoteTitleEntry>({
@@ -194,11 +241,14 @@ export const NoteLinkSuggest = Extension.create<NoteLinkSuggestOptions>({
         // `[[` is meaningful anywhere, not only after a space.
         allowedPrefixes: null,
         findSuggestionMatch: findWikiLinkMatch,
-        items: ({ editor, query }) =>
-          isInCodeBlock(editor) ? [] : filterNoteTitles(getNotes(), query),
+        items: ({ editor, query }) => {
+          if (!getEnabled() || isInCodeBlock(editor)) return []
+          return filterNoteTitles(getNotes(), query)
+        },
         // `items` alone would still open an empty dropdown; refusing the match
-        // keeps the plugin inactive inside code blocks.
-        allow: ({ state }) => state.selection.$from.parent.type.name !== 'codeBlock',
+        // keeps the plugin inactive for an un-opted host or a code block.
+        allow: ({ state }) =>
+          getEnabled() && state.selection.$from.parent.type.name !== 'codeBlock',
         command: ({ editor, range, props }) => {
           // Plain text: insertText never parses the title as HTML, and the
           // decoration plugin picks the new span up on the next doc change.

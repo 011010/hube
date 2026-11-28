@@ -1,14 +1,12 @@
 import { useEffect, useRef } from 'react'
 import type { NoteTitleEntry } from '../../../utils/linkTitles'
+import { NOTE_LINK_LISTBOX_ID, noteLinkOptionId } from './suggestionIds'
 
 export interface SuggestionDropdownProps {
   items: NoteTitleEntry[]
   selectedIndex: number
-  /**
-   * Viewport coordinates of the `[[` decoration from the suggestion utility.
-   * `null` hides the panel instead of parking it in a corner.
-   */
-  rect: DOMRect | null
+  /** True while the async item request is in flight. */
+  loading: boolean
   /** Index picked with the mouse. Keyboard picks go through the extension. */
   onSelect: (index: number) => void
   /** Mouse hover moves the active row, matching the keyboard highlight. */
@@ -16,9 +14,9 @@ export interface SuggestionDropdownProps {
 }
 
 /**
- * The `[[` autocomplete panel. Rendered through a portal into `document.body`
- * by the suggestion extension so it can use fixed positioning and is not
- * clipped by the editor's scroll container.
+ * The `[[` autocomplete panel. The suggestion utility mounts its host
+ * (`props.mount`), which appends it to the document and keeps it anchored to
+ * the caret; this component only renders the content inside that host.
  *
  * Focus stays in the editor: rows react to `mousedown` with `preventDefault`
  * and the extension drives the active row from its keydown handler.
@@ -26,7 +24,7 @@ export interface SuggestionDropdownProps {
 export function SuggestionDropdown({
   items,
   selectedIndex,
-  rect,
+  loading,
   onSelect,
   onHover,
 }: SuggestionDropdownProps) {
@@ -37,28 +35,26 @@ export function SuggestionDropdown({
     activeRow.current?.scrollIntoView?.({ block: 'nearest' })
   }, [selectedIndex])
 
-  const style = rect
-    ? {
-        top: rect.bottom + 4,
-        left: Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - 328)),
-      }
-    : { top: 0, left: 0, visibility: 'hidden' as const }
-
   return (
-    <div
-      role="listbox"
-      aria-label="Note titles"
-      className="fixed z-50 max-h-64 w-72 max-w-[calc(100vw-1rem)] overflow-y-auto rounded-lg border border-border bg-surface-card py-1 shadow-lg"
-      style={style}
-    >
-      {items.length === 0 ? (
-        <p className="px-3 py-2 text-xs text-text-muted">No notes found</p>
-      ) : (
-        items.map((item, index) => {
+    <div className="w-72 max-w-[calc(100vw-1rem)] overflow-hidden rounded-lg border border-border bg-surface-card py-1 text-sm shadow-lg">
+      {/* Outside the listbox: it is a status message, not an option. */}
+      {items.length === 0 && (
+        <p role="presentation" className="px-3 py-2 text-xs text-text-muted">
+          {loading ? 'Searching…' : 'No notes found'}
+        </p>
+      )}
+      <div
+        id={NOTE_LINK_LISTBOX_ID}
+        role="listbox"
+        aria-label="Note titles"
+        className="max-h-64 overflow-y-auto"
+      >
+        {items.map((item, index) => {
           const active = index === selectedIndex
           return (
             <div
               key={item.id}
+              id={noteLinkOptionId(index)}
               ref={active ? activeRow : undefined}
               role="option"
               aria-selected={active}
@@ -68,7 +64,7 @@ export function SuggestionDropdown({
                 onSelect(index)
               }}
               onMouseEnter={() => onHover(index)}
-              className={`cursor-pointer px-3 py-1.5 text-sm ${
+              className={`cursor-pointer truncate px-3 py-1.5 ${
                 active
                   ? 'bg-accent/10 text-accent'
                   : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
@@ -77,8 +73,8 @@ export function SuggestionDropdown({
               {item.title}
             </div>
           )
-        })
-      )}
+        })}
+      </div>
     </div>
   )
 }

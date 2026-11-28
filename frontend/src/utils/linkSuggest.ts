@@ -4,6 +4,21 @@ import type { NoteTitleEntry } from './linkTitles'
 export const NOTE_TITLE_LIMIT = 20
 
 /**
+ * A title this helper can offer for insertion. Brackets cannot be represented
+ * inside `[[Title]]` (the suggestion trigger splits at `[[`, and `]]` closes
+ * the link early), and line separators never appear in a ProseMirror text
+ * node. Offering them would insert text the decoration can never resolve.
+ */
+function isInsertableTitle(title: string): boolean {
+  return (
+    !title.includes('[[') &&
+    !title.includes(']]') &&
+    !title.includes('\n') &&
+    !title.includes('\r')
+  )
+}
+
+/**
  * Ranks note titles for the `[[` autocomplete.
  *
  * Matching is a case-insensitive substring test on the title. Prefix matches
@@ -11,6 +26,10 @@ export const NOTE_TITLE_LIMIT = 20
  * the rest sorts alphabetically. The query is trimmed because a typed space
  * at the end of `[[My proj ` should not hide `My project`; an empty query
  * lists the first `limit` titles alphabetically.
+ *
+ * Duplicate titles collapse to the last entry, matching `buildTitleMap`'s
+ * last-wins resolution: both rows would insert the same `[[Title]]` and
+ * resolve to the same note.
  */
 export function filterNoteTitles(
   notes: NoteTitleEntry[],
@@ -19,10 +38,15 @@ export function filterNoteTitles(
 ): NoteTitleEntry[] {
   if (limit <= 0) return []
 
+  const byTitle = new Map<string, NoteTitleEntry>()
+  for (const note of notes) {
+    if (isInsertableTitle(note.title)) byTitle.set(note.title, note)
+  }
+
   const needle = query.trim().toLowerCase()
   const matches: { note: NoteTitleEntry; isPrefix: boolean }[] = []
 
-  for (const note of notes) {
+  for (const note of byTitle.values()) {
     if (!needle) {
       matches.push({ note, isPrefix: false })
       continue
