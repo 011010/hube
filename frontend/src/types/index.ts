@@ -102,6 +102,15 @@ export interface Note {
   updated_at: string
 }
 
+// A note that references the target note: a resolved `[[Title]]` link, or a
+// plain-text mention whose target did not exist when the source was saved.
+export interface Backlink {
+  note_id: string
+  title: string
+  snippet: string
+  resolved: boolean
+}
+
 export interface Folder {
   id: string
   name: string

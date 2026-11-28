@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"reflect"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -109,6 +110,73 @@ func TestExtractLinks(t *testing.T) {
 				if got[i] != tt.want[i] {
 					t.Errorf("extractLinks()[%d] = %q, want %q", i, got[i], tt.want[i])
 				}
+			}
+		})
+	}
+}
+
+func TestLinkSnippet(t *testing.T) {
+	tests := []struct {
+		name    string
+		content string
+		title   string
+		want    string
+	}{
+		{
+			name:    "short content with mention is returned whole",
+			content: "See [[Alpha]] now",
+			title:   "Alpha",
+			want:    "See [[Alpha]] now",
+		},
+		{
+			name:    "empty content",
+			content: "",
+			title:   "Alpha",
+			want:    "",
+		},
+		{
+			name:    "mention at start with long tail",
+			content: "[[Alpha]] " + strings.Repeat("a", 100),
+			title:   "Alpha",
+			// The 80-rune window starts after the link, so the space counts.
+			want: "[[Alpha]] " + strings.Repeat("a", 79) + "…",
+		},
+		{
+			name:    "mention at end with long head",
+			content: strings.Repeat("b", 100) + "[[Alpha]]",
+			title:   "Alpha",
+			want:    "…" + strings.Repeat("b", 80) + "[[Alpha]]",
+		},
+		{
+			name:    "multi-byte runes are not split",
+			content: strings.Repeat("é", 100) + "[[Nota]]" + strings.Repeat("ü", 100),
+			title:   "Nota",
+			want:    "…" + strings.Repeat("é", 80) + "[[Nota]]" + strings.Repeat("ü", 80) + "…",
+		},
+		{
+			name:    "case-insensitive match keeps original casing",
+			content: "Before [[ALPHA]] after",
+			title:   "alpha",
+			want:    "Before [[ALPHA]] after",
+		},
+		{
+			name:    "renamed target falls back to head",
+			content: "The new title is nowhere in this text.",
+			title:   "Old Title",
+			want:    "The new title is nowhere in this text.",
+		},
+		{
+			name:    "fallback head is bounded",
+			content: strings.Repeat("c", 100),
+			title:   "Old Title",
+			want:    strings.Repeat("c", 80) + "…",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := linkSnippet(tt.content, tt.title); got != tt.want {
+				t.Errorf("linkSnippet() = %q, want %q", got, tt.want)
 			}
 		})
 	}
@@ -718,5 +786,310 @@ func TestNoteRepo_Update_MalformedBlocksReturnsValidationError(t *testing.T) {
 	var valErr *note.ValidationError
 	if !errors.As(err, &valErr) {
 		t.Fatalf("expected error to be (or wrap) a *note.ValidationError so the HTTP handler returns 400, got: %T: %v", err, err)
+	}
+}
+
+// blocksWithText builds the minimal ProseMirror document holding text, the
+// same shape the editor persists.
+func blocksWithText(text string) string {
+	return `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":` + strconv.Quote(text) + `}]}]}`
+}
+
+func mustCreateNote(t *testing.T, repo *NoteRepo, n *note.Note) {
+	t.Helper()
+	if err := repo.Create(context.Background(), n); err != nil {
+		t.Fatalf("create note %q: %v", n.Title, err)
+	}
+}
+
+func TestNoteRepo_FindBacklinks(t *testing.T) {
+	tests := []struct {
+		name string
+		seed func(t *testing.T, repo *NoteRepo) (targetID string, want []note.Backlink)
+	}{
+		{
+			name: "resolved link",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				target := &note.Note{Title: "Target Note", Status: note.StatusDraft}
+				mustCreateNote(t, repo, target)
+				source := &note.Note{
+					Title:  "Source Note",
+					Blocks: blocksWithText("See [[Target Note]] for details"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, source)
+				return target.ID, []note.Backlink{{
+					NoteID:   source.ID,
+					Title:    "Source Note",
+					Snippet:  "See [[Target Note]] for details",
+					Resolved: true,
+				}}
+			},
+		},
+		{
+			name: "mention written before the target existed",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				source := &note.Note{
+					Title:  "Early Bird",
+					Blocks: blocksWithText("Notes on [[Later Target]] here"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, source)
+				target := &note.Note{Title: "Later Target", Status: note.StatusDraft}
+				mustCreateNote(t, repo, target)
+				return target.ID, []note.Backlink{{
+					NoteID:   source.ID,
+					Title:    "Early Bird",
+					Snippet:  "Notes on [[Later Target]] here",
+					Resolved: false,
+				}}
+			},
+		},
+		{
+			name: "resolved row and mention dedupe to one resolved entry",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				source := &note.Note{
+					Title:  "Both Sources",
+					Blocks: blocksWithText("See [[Dedupe Target]]"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, source)
+				target := &note.Note{Title: "Dedupe Target", Status: note.StatusDraft}
+				mustCreateNote(t, repo, target)
+				// Updating after the target exists stores the note_links row,
+				// so the note now appears in both queries.
+				if err := repo.Update(context.Background(), source); err != nil {
+					t.Fatalf("update source note: %v", err)
+				}
+				return target.ID, []note.Backlink{{
+					NoteID:   source.ID,
+					Title:    "Both Sources",
+					Snippet:  "See [[Dedupe Target]]",
+					Resolved: true,
+				}}
+			},
+		},
+		{
+			name: "self references excluded",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				other := &note.Note{
+					Title:  "Other Note",
+					Blocks: blocksWithText("Pointing at [[Self Note]]"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, other)
+				target := &note.Note{
+					Title:  "Self Note",
+					Blocks: blocksWithText("Linking [[Self Note]] itself"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, target)
+				return target.ID, []note.Backlink{{
+					NoteID:   other.ID,
+					Title:    "Other Note",
+					Snippet:  "Pointing at [[Self Note]]",
+					Resolved: false,
+				}}
+			},
+		},
+		{
+			name: "wildcard characters in the title match literally",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				// A pattern-based match would treat % and _ as wildcards and
+				// match the decoys: [[AxB]] when both are live, [[A%xB]] when
+				// the literal % survives but _ is still a wildcard.
+				for _, text := range []string{"See [[AxB]] here", "See [[A%xB]] here"} {
+					decoy := &note.Note{
+						Title:  "Decoy " + text,
+						Blocks: blocksWithText(text),
+						Status: note.StatusDraft,
+					}
+					mustCreateNote(t, repo, decoy)
+				}
+				source := &note.Note{
+					Title:  "Wildcard Source",
+					Blocks: blocksWithText("See [[A%_B]] here"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, source)
+				target := &note.Note{Title: "A%_B", Status: note.StatusDraft}
+				mustCreateNote(t, repo, target)
+				return target.ID, []note.Backlink{{
+					NoteID:   source.ID,
+					Title:    "Wildcard Source",
+					Snippet:  "See [[A%_B]] here",
+					Resolved: false,
+				}}
+			},
+		},
+		{
+			name: "backslash in the title matches literally",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				// Backslash is an escape character in LIKE and in regexps.
+				decoy := &note.Note{
+					Title:  "Decoy",
+					Blocks: blocksWithText("see [[C:notes]] here"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, decoy)
+				source := &note.Note{
+					Title:  "Path Source",
+					Blocks: blocksWithText(`see [[C:\notes]] here`),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, source)
+				target := &note.Note{Title: `C:\notes`, Status: note.StatusDraft}
+				mustCreateNote(t, repo, target)
+				return target.ID, []note.Backlink{{
+					NoteID:   source.ID,
+					Title:    "Path Source",
+					Snippet:  `see [[C:\notes]] here`,
+					Resolved: false,
+				}}
+			},
+		},
+		{
+			name: "mention match is case-insensitive",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				source := &note.Note{
+					Title:  "Lowercase Mention",
+					Blocks: blocksWithText("see [[target title]]"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, source)
+				target := &note.Note{Title: "Target Title", Status: note.StatusDraft}
+				mustCreateNote(t, repo, target)
+				return target.ID, []note.Backlink{{
+					NoteID:   source.ID,
+					Title:    "Lowercase Mention",
+					Snippet:  "see [[target title]]",
+					Resolved: false,
+				}}
+			},
+		},
+		{
+			name: "mention match folds non-ASCII case",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				source := &note.Note{
+					Title:  "French Mention",
+					Blocks: blocksWithText("notes de l'[[école]]"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, source)
+				target := &note.Note{Title: "École", Status: note.StatusDraft}
+				mustCreateNote(t, repo, target)
+				return target.ID, []note.Backlink{{
+					NoteID:   source.ID,
+					Title:    "French Mention",
+					Snippet:  "notes de l'[[école]]",
+					Resolved: false,
+				}}
+			},
+		},
+		{
+			name: "mention match folds uppercase non-ASCII source",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				source := &note.Note{
+					Title:  "Shouting French Mention",
+					Blocks: blocksWithText("notes de l'[[ÉCOLE]]"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, source)
+				target := &note.Note{Title: "École", Status: note.StatusDraft}
+				mustCreateNote(t, repo, target)
+				return target.ID, []note.Backlink{{
+					NoteID:   source.ID,
+					Title:    "Shouting French Mention",
+					Snippet:  "notes de l'[[ÉCOLE]]",
+					Resolved: false,
+				}}
+			},
+		},
+		{
+			name: "resolved entries come first, each group ordered by title",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				// Mentions are created in reverse title order so that dropping
+				// the SQL ORDER BY changes the result.
+				yankee := &note.Note{
+					Title:  "Yankee Mention",
+					Blocks: blocksWithText("[[Order Target]]"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, yankee)
+				beta := &note.Note{
+					Title:  "Beta Mention",
+					Blocks: blocksWithText("[[Order Target]]"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, beta)
+				target := &note.Note{Title: "Order Target", Status: note.StatusDraft}
+				mustCreateNote(t, repo, target)
+				zulu := &note.Note{
+					Title:  "Zulu Link",
+					Blocks: blocksWithText("[[Order Target]]"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, zulu)
+				alpha := &note.Note{
+					Title:  "Alpha Link",
+					Blocks: blocksWithText("[[Order Target]]"),
+					Status: note.StatusDraft,
+				}
+				mustCreateNote(t, repo, alpha)
+				return target.ID, []note.Backlink{
+					{NoteID: alpha.ID, Title: "Alpha Link", Snippet: "[[Order Target]]", Resolved: true},
+					{NoteID: zulu.ID, Title: "Zulu Link", Snippet: "[[Order Target]]", Resolved: true},
+					{NoteID: beta.ID, Title: "Beta Mention", Snippet: "[[Order Target]]", Resolved: false},
+					{NoteID: yankee.ID, Title: "Yankee Mention", Snippet: "[[Order Target]]", Resolved: false},
+				}
+			},
+		},
+		{
+			name: "note without backlinks",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				target := &note.Note{Title: "Lonely Note", Status: note.StatusDraft}
+				mustCreateNote(t, repo, target)
+				return target.ID, []note.Backlink{}
+			},
+		},
+		{
+			name: "missing note",
+			seed: func(t *testing.T, repo *NoteRepo) (string, []note.Backlink) {
+				t.Helper()
+				return "missing-note-id", nil
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db, err := Open(":memory:")
+			if err != nil {
+				t.Fatalf("open db: %v", err)
+			}
+			defer db.Close()
+
+			repo := NewNoteRepo(db)
+			targetID, want := tt.seed(t, repo)
+
+			got, err := repo.FindBacklinks(context.Background(), targetID)
+			if err != nil {
+				t.Fatalf("find backlinks: %v", err)
+			}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("FindBacklinks() = %+v, want %+v", got, want)
+			}
+		})
 	}
 }

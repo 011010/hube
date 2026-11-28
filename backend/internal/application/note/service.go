@@ -24,6 +24,14 @@ func (s *Service) Get(ctx context.Context, id string) (*note.Note, error) {
 	return s.repo.FindByID(ctx, id)
 }
 
+// Backlinks returns the notes that reference the given note. A missing note
+// returns (nil, nil) so the HTTP layer can answer 404 without inventing an
+// error type. The repository's own target lookup is the existence check:
+// adding a Get first would only duplicate that query.
+func (s *Service) Backlinks(ctx context.Context, id string) ([]note.Backlink, error) {
+	return s.repo.FindBacklinks(ctx, id)
+}
+
 func (s *Service) Search(ctx context.Context, query string) ([]note.Note, error) {
 	return s.repo.Search(ctx, query)
 }

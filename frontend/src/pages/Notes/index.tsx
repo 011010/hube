@@ -603,6 +603,7 @@ export function NotesPage() {
                 }}
                 onDelete={() => handleDelete(selectedNote.id)}
                 onClose={() => setSelectedNoteId(null)}
+                onOpenNote={setSelectedNoteId}
               />
             </div>
           )}

@@ -88,6 +88,22 @@ func TestMigrations_NotePropertiesUpgrade(t *testing.T) {
 	}
 }
 
+func TestMigrations_NoteLinksTargetIndex(t *testing.T) {
+	db, err := Open(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+
+	var index int
+	if err := db.Get(&index, `SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='idx_note_links_target'`); err != nil {
+		t.Fatalf("inspect index: %v", err)
+	}
+	if index != 1 {
+		t.Fatalf("expected idx_note_links_target, got %d", index)
+	}
+}
+
 // A database already carrying the task-shaped note columns must have them
 // removed, without losing the rows themselves.
 func TestMigrations_DropsNoteTaskFieldsFromExistingDB(t *testing.T) {

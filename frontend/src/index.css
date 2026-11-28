@@ -624,6 +624,32 @@ html:not(.dark) .theme-space-opera {
   accent-color: var(--color-accent);
 }
 
+/* Wikilink decorations are view-only overlays; the stored blocks keep the
+   plain `[[Title]]` text. Resolved links open the note, unresolved ones do
+   not, so only resolved links get a pointer cursor. */
+.note-editor .ProseMirror .note-link {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-decoration-style: solid;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.note-editor .ProseMirror .note-link:hover {
+  color: var(--color-accent-hover);
+}
+
+.note-editor .ProseMirror .note-link--unresolved {
+  color: var(--color-text-muted);
+  text-decoration-style: dashed;
+  text-decoration-color: var(--color-text-muted);
+  cursor: text;
+}
+
+.note-editor .ProseMirror .note-link--unresolved:hover {
+  color: var(--color-text-muted);
+}
+
 /* ── Base element resets ── */
 body {
   margin: 0;
