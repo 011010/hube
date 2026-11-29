@@ -60,7 +60,6 @@ jobs:
     steps:
       - name: SSH al VPS
         uses: appleboy/ssh-action@v1
-        envs: GHCR_TOKEN
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
