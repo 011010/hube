@@ -9,6 +9,7 @@
 
 services:
   api:
+    image: ghcr.io/011010/hube-api:${IMAGE_TAG:-latest}
     build: ./backend
     container_name: hube-api
     restart: unless-stopped
@@ -31,6 +32,7 @@ services:
           - hube-api
 
   web:
+    image: ghcr.io/011010/hube-web:${IMAGE_TAG:-latest}
     build: ./frontend
     container_name: hube-web
     restart: unless-stopped
