@@ -10,7 +10,9 @@
 services:
   api:
     image: ghcr.io/011010/hube-api:${IMAGE_TAG:-latest}
-    build: ./backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
     container_name: hube-api
     restart: unless-stopped
     env_file:

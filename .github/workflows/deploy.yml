@@ -21,7 +21,7 @@ jobs:
       matrix:
         include:
           - image: hube-api
-            context: ./backend
+            context: .
             dockerfile: ./backend/Dockerfile
           - image: hube-web
             context: ./frontend
@@ -59,7 +59,6 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          script_stop: true
           script: |
             set -e
             cd /opt/husari/apps/hube
