@@ -1,0 +1,52 @@
+# Stack de producción para HUBE (Go + SQLite + Vite/nginx).
+# La red "web" es compartida con el reverse proxy (Caddy), que termina el TLS.
+#
+#   cp .env.deploy.example .env   # y edita DOMAIN + claves
+#   docker compose -f docker-compose.deploy.yml up -d --build
+#
+# Ojo: el nginx del frontend hace proxy_pass a http://api:8090, por eso el
+# servicio del backend se llama "api" (no "hube-api").
+
+services:
+  api:
+    build: ./backend
+    container_name: hube-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      PORT: "8090"
+      DB_PATH: /data/hube.db
+    volumes:
+      - hube-data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8090/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    networks:
+      web:
+        aliases:
+          - api
+          - hube-api
+
+  web:
+    build: ./frontend
+    container_name: hube-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      web:
+        aliases:
+          - web
+          - hube-web
+
+volumes:
+  hube-data:
+
+networks:
+  web:
+    external: true
+    name: web
