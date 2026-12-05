@@ -136,15 +136,22 @@ Base path: `/api/v1`
 | `POST` | `/ai/chat` | AI Playground — send message to agent |
 | `GET` | `/health` | Health check |
 
+## Roadmap
+
+Pending work, context, and acceptance criteria live in
+[`docs/roadmap.md`](docs/roadmap.md).
+
 ## CI/CD
 
-`.github/workflows/ci.yml` runs on every push to `main`:
+- `.github/workflows/ci.yml` runs on every push and pull request: backend
+  (`go build`, `go vet`, `go test -race`, plus the clip extractor tests),
+  frontend (type check, build, tests), and the Tauri desktop build. On `main`
+  it also publishes the API and web images to GHCR.
+- `.github/workflows/deploy.yml` builds the same images on every push to
+  `main` and deploys them to the VPS over SSH.
 
-1. **Backend** — `go build` + `go vet`
-2. **Frontend** — `pnpm install --frozen-lockfile` + `pnpm run build`
-3. **Publish images** — builds Docker images and pushes to `ghcr.io/011010/hube-api:latest` and `ghcr.io/011010/hube-web:latest`
-
-Required secrets: `GITHUB_TOKEN` (automatic).
+Required secrets: `GITHUB_TOKEN` (automatic), plus `VPS_HOST`, `VPS_USER`, and
+`VPS_SSH_KEY` for deploys.
 
 ## Deploy
 
@@ -155,7 +162,14 @@ docker pull ghcr.io/011010/hube-api:latest
 docker pull ghcr.io/011010/hube-web:latest
 ```
 
-Or use `docker-compose.yml` pointing to the ghcr.io images directly (WIP — deploy automation is a pending task).
+Every push to `main` deploys automatically to `/opt/husari/apps/hube` using
+`docker-compose.deploy.yml`. To deploy manually, copy that compose file to the
+server and run:
+
+```bash
+docker compose -f docker-compose.deploy.yml pull
+docker compose -f docker-compose.deploy.yml up -d
+```
 
 ## Self-hosted via Tailscale
 
