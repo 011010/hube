@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"strconv"
 	"strings"
 	"time"
@@ -74,6 +75,30 @@ func (s *Service) Update(ctx context.Context, n *note.Note) error {
 
 func (s *Service) Delete(ctx context.Context, id string) error {
 	return s.repo.Delete(ctx, id)
+}
+
+// BackfillLegacyBlocks converts notes that predate the block editor. Each
+// note is handled independently: a conversion or write failure is logged and
+// skipped so one bad note cannot block the rest. A list failure is returned.
+func (s *Service) BackfillLegacyBlocks(ctx context.Context) (int, error) {
+	notes, err := s.repo.FindLegacyBlocks(ctx)
+	if err != nil {
+		return 0, err
+	}
+	migrated := 0
+	for _, n := range notes {
+		blocks, err := MarkdownToBlocks(n.Content)
+		if err != nil {
+			log.Printf("backfill blocks: convert note %s: %v", n.ID, err)
+			continue
+		}
+		if err := s.repo.BackfillBlocks(ctx, n.ID, blocks); err != nil {
+			log.Printf("backfill blocks: store note %s: %v", n.ID, err)
+			continue
+		}
+		migrated++
+	}
+	return migrated, nil
 }
 
 // SetProperties replaces the note's property set. A missing note returns
