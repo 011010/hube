@@ -1,6 +1,13 @@
 package note
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+// ErrNotLegacy is returned by BackfillBlocks when the note no longer has empty
+// blocks, for example because a concurrent save already wrote valid blocks.
+var ErrNotLegacy = errors.New("note is no longer legacy")
 
 type Repository interface {
 	FindAll(ctx context.Context, folderID *string) ([]Note, error)

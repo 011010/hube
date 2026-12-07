@@ -706,7 +706,7 @@ func TestService_ExportAgentMarkdown_ReservedKey(t *testing.T) {
 }
 
 func TestService_BackfillLegacyBlocks_ConvertsContent(t *testing.T) {
-	content := "# Welcome\n\nThis is **bold**.\n\n- one\n- two\n\n```go\nfmt.Println(\"hi\")\n```"
+	content := "# Welcome to hube Notes\n\nThis is your **Markdown** editor.\n\n- Write in the left pane\n- Preview renders on the right\n- FTS5 powers full-text search\n\n```go\nfmt.Println(\"Hello, hube!\")\n```"
 	repo := &mockRepo{legacyNotes: []note.Note{{ID: "n1", Content: content}}}
 	svc := NewService(repo)
 
@@ -770,5 +770,29 @@ func TestService_BackfillLegacyBlocks_ContinuesAfterWriteFailure(t *testing.T) {
 	}
 	if _, ok := repo.backfilled["good"]; !ok {
 		t.Error("good note was not backfilled after bad note failed")
+	}
+}
+
+func TestService_BackfillLegacyBlocks_SkipsNoLongerLegacy(t *testing.T) {
+	repo := &mockRepo{
+		legacyNotes: []note.Note{
+			{ID: "changed", Content: "# raw"},
+			{ID: "still", Content: "# raw"},
+		},
+		backfillErrors: map[string]error{"changed": note.ErrNotLegacy},
+	}
+
+	migrated, err := NewService(repo).BackfillLegacyBlocks(context.Background())
+	if err != nil {
+		t.Fatalf("BackfillLegacyBlocks() error = %v", err)
+	}
+	if migrated != 1 {
+		t.Fatalf("migrated = %d, want 1", migrated)
+	}
+	if _, ok := repo.backfilled["still"]; !ok {
+		t.Error("still-legacy note was not backfilled")
+	}
+	if _, ok := repo.backfilled["changed"]; ok {
+		t.Error("no-longer-legacy note was counted as backfilled")
 	}
 }

@@ -57,13 +57,23 @@ serving requests.
 ### Legacy predicate
 
 A note is legacy when its blocks are empty after trimming whitespace and its
-content has visible text:
+content has visible text after the same trim. The candidate query is a cheap
+SQL prefilter:
 
 ```sql
-WHERE TRIM(blocks) = '' AND TRIM(content) <> ''
+WHERE instr(blocks, '{') = 0
 ```
 
-This excludes new empty notes and notes whose content is only whitespace.
+A valid TipTap document always contains an object brace; whitespace-only or
+empty blocks do not. The exact predicate is then applied in Go with
+`strings.TrimSpace`, because SQLite's one-argument `TRIM` only strips U+0020:
+
+```go
+strings.TrimSpace(n.Blocks) == "" && strings.TrimSpace(n.Content) != ""
+```
+
+This covers tabs, newlines, carriage returns, and Unicode spaces such as NBSP.
+It excludes new empty notes and notes whose content is only whitespace.
 
 ### Repository
 
@@ -79,9 +89,16 @@ BackfillBlocks(ctx context.Context, noteID, blocks string) error
 - `BackfillBlocks` updates only `blocks` and refreshes the note's `note_links`
   rows from the converted blocks, reusing the existing `storeLinks` helper.
   Both writes happen in one transaction, so a link-refresh failure leaves the
-  note without blocks and it is retried on the next boot. It must not touch
-  `content` or `updated_at`: the user did not edit the note, so it should not
-  jump to the top of "recently updated" lists.
+  note without blocks and it is retried on the next boot. The UPDATE re-checks
+  that the note still has no object brace; if a concurrent save already wrote
+  valid blocks, it returns `note.ErrNotLegacy` and leaves the note alone. It
+  must not touch `content` or `updated_at`: the user did not edit the note, so
+  it should not jump to the top of "recently updated" lists.
+
+`extractLinks` decodes the blocks JSON and walks text nodes instead of scanning
+the raw JSON. That decodes HTML-escaped titles (`R\u0026D`) and ignores node
+attributes, so backlinks resolve for titles containing `&`, `<`, quotes, or
+backslashes.
 
 The update is idempotent: the predicate no longer matches after a successful
 write.

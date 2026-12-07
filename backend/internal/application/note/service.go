@@ -93,6 +93,9 @@ func (s *Service) BackfillLegacyBlocks(ctx context.Context) (int, error) {
 			continue
 		}
 		if err := s.repo.BackfillBlocks(ctx, n.ID, blocks); err != nil {
+			if errors.Is(err, note.ErrNotLegacy) {
+				continue
+			}
 			log.Printf("backfill blocks: store note %s: %v", n.ID, err)
 			continue
 		}

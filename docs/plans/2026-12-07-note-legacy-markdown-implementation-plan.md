@@ -13,10 +13,13 @@
 ## Global Constraints
 
 - No schema migration and no HTTP API change.
-- A legacy note is exactly `TRIM(blocks) = '' AND TRIM(content) <> ''`.
+- A legacy note has blocks empty after `strings.TrimSpace` and content non-empty
+  after the same trim. The SQL candidate prefilter is `instr(blocks, '{') = 0`.
 - `content` and `updated_at` must not change during the backfill.
 - The backfill must be idempotent: a second run over the same data migrates zero notes.
 - A per-note conversion or write failure is logged and skipped; the batch continues.
+- A concurrent save that already wrote valid blocks wins: `BackfillBlocks`
+  returns `note.ErrNotLegacy` and the service skips it without logging an error.
 - A startup backfill failure is a warning, never a fatal error.
 - Run `cd backend && go test ./...` and `go vet ./...` before declaring the backend done.
 - Conventional commits only; no AI attribution.
@@ -195,14 +198,23 @@ In `backend/internal/infrastructure/sqlite/note_repo.go`, add:
 
 ```go
 func (r *NoteRepo) FindLegacyBlocks(ctx context.Context) ([]note.Note, error) {
-	var notes []note.Note
-	err := r.db.SelectContext(ctx, &notes, `
+	// Valid TipTap documents always contain an object brace; whitespace-only
+	// or empty blocks do not. The exact whitespace rule is applied in Go
+	// because SQLite's TRIM only strips the characters it is told about.
+	var candidates []note.Note
+	if err := r.db.SelectContext(ctx, &candidates, `
 		SELECT id, title, content, blocks
 		FROM notes
-		WHERE TRIM(blocks) = '' AND TRIM(content) <> ''
-		ORDER BY created_at, id`)
-	if err != nil {
+		WHERE instr(blocks, '{') = 0
+		ORDER BY created_at, id`); err != nil {
 		return nil, err
+	}
+	notes := make([]note.Note, 0, len(candidates))
+	for _, n := range candidates {
+		if strings.TrimSpace(n.Blocks) != "" || strings.TrimSpace(n.Content) == "" {
+			continue
+		}
+		notes = append(notes, n)
 	}
 	return notes, nil
 }
@@ -213,14 +225,28 @@ func (r *NoteRepo) BackfillBlocks(ctx context.Context, noteID, blocks string) er
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE notes SET blocks=? WHERE id=?`, blocks, noteID); err != nil {
+	res, err := tx.ExecContext(ctx, `UPDATE notes SET blocks=? WHERE id=? AND instr(blocks, '{') = 0`, blocks, noteID)
+	if err != nil {
 		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		return note.ErrNotLegacy
 	}
 	if err := r.storeLinksWith(ctx, tx, noteID, blocks); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
+```
+
+Add `ErrNotLegacy` to `backend/internal/domain/note/repository.go`:
+
+```go
+var ErrNotLegacy = errors.New("note is no longer legacy")
 ```
 
 Refactor `storeLinks` so both the normal write path and the backfill can share
@@ -237,6 +263,20 @@ func (r *NoteRepo) storeLinksWith(ctx context.Context, q sqlx.ExtContext, noteID
 ```
 
 The `sqlx` import is already present in `note_repo.go`.
+
+Also add tests that pin the review findings:
+
+- A table-driven `TestNoteRepo_FindLegacyBlocks_WhitespaceVariants` covering
+  `"\t"`, `"\n"`, `"\r\n"`, and `"\u00a0"` in both `blocks` and `content`.
+- `TestExtractLinks` cases for `R\u0026D`, `A \u003c B`, escaped quotes, an
+  escaped backslash, and a `[[link]]` placed in node attributes (must be
+  ignored).
+- `TestNoteRepo_BackfillLegacyBlocks_EndToEnd` using the real service, a
+  `R&D` target, a plain target, and a legacy note; assert resolved backlinks,
+  unchanged `content`/`updated_at`, and a second run migrating zero.
+- `TestNoteRepo_BackfillBlocks_DoesNotOverwriteNewerBlocks`: save valid blocks
+  through `Update`, then call `BackfillBlocks` and assert
+  `note.ErrNotLegacy` plus unchanged blocks.
 
 In `backend/internal/application/note/service_test.go`, add stubs to `mockRepo` so the package still compiles (Task 2 replaces them with recording behavior):
 
@@ -313,7 +353,7 @@ Append the tests (add `encoding/json` to the imports):
 
 ```go
 func TestService_BackfillLegacyBlocks_ConvertsContent(t *testing.T) {
-	content := "# Welcome\n\nThis is **bold**.\n\n- one\n- two\n\n```go\nfmt.Println(\"hi\")\n```"
+	content := "# Welcome to hube Notes\n\nThis is your **Markdown** editor.\n\n- Write in the left pane\n- Preview renders on the right\n- FTS5 powers full-text search\n\n```go\nfmt.Println(\"Hello, hube!\")\n```"
 	repo := &mockRepo{legacyNotes: []note.Note{{ID: "n1", Content: content}}}
 	svc := NewService(repo)
 
@@ -379,6 +419,30 @@ func TestService_BackfillLegacyBlocks_ContinuesAfterWriteFailure(t *testing.T) {
 		t.Error("good note was not backfilled after bad note failed")
 	}
 }
+
+func TestService_BackfillLegacyBlocks_SkipsNoLongerLegacy(t *testing.T) {
+	repo := &mockRepo{
+		legacyNotes: []note.Note{
+			{ID: "changed", Content: "# raw"},
+			{ID: "still", Content: "# raw"},
+		},
+		backfillErrors: map[string]error{"changed": note.ErrNotLegacy},
+	}
+
+	migrated, err := NewService(repo).BackfillLegacyBlocks(context.Background())
+	if err != nil {
+		t.Fatalf("BackfillLegacyBlocks() error = %v", err)
+	}
+	if migrated != 1 {
+		t.Fatalf("migrated = %d, want 1", migrated)
+	}
+	if _, ok := repo.backfilled["still"]; !ok {
+		t.Error("still-legacy note was not backfilled")
+	}
+	if _, ok := repo.backfilled["changed"]; ok {
+		t.Error("no-longer-legacy note was counted as backfilled")
+	}
+}
 ```
 
 - [ ] **Step 2: Run the tests to verify they fail**
@@ -408,6 +472,9 @@ func (s *Service) BackfillLegacyBlocks(ctx context.Context) (int, error) {
 			continue
 		}
 		if err := s.repo.BackfillBlocks(ctx, n.ID, blocks); err != nil {
+			if errors.Is(err, note.ErrNotLegacy) {
+				continue
+			}
 			log.Printf("backfill blocks: store note %s: %v", n.ID, err)
 			continue
 		}

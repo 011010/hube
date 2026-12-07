@@ -45,14 +45,21 @@ func walkNode(node map[string]any, out *[]string) {
 
 var linkPattern = regexp.MustCompile(`\[\[(.+?)\]\]`)
 
-// extractLinks parses `[[Title]]` references out of a note's raw blocks
-// string, returning the referenced titles in first-seen order with
-// duplicates removed.
+// extractLinks parses `[[Title]]` references out of a note's blocks JSON,
+// returning the referenced titles in first-seen order with duplicates removed.
+// It walks text nodes rather than scanning the raw JSON so escaped characters
+// (R\u0026D, quotes, backslashes) are decoded and node attributes are ignored.
 func extractLinks(blocks string) []string {
 	if blocks == "" {
 		return nil
 	}
-	matches := linkPattern.FindAllStringSubmatch(blocks, -1)
+	var doc map[string]any
+	if err := json.Unmarshal([]byte(blocks), &doc); err != nil {
+		return nil
+	}
+	var parts []string
+	walkNode(doc, &parts)
+	matches := linkPattern.FindAllStringSubmatch(strings.Join(parts, " "), -1)
 	if len(matches) == 0 {
 		return nil
 	}
@@ -362,14 +369,24 @@ func (r *NoteRepo) FindAll(ctx context.Context, folderID *string) ([]note.Note, 
 // FindLegacyBlocks returns notes whose blocks are empty after trimming and
 // whose content has visible text. The backfill converts these once at boot.
 func (r *NoteRepo) FindLegacyBlocks(ctx context.Context) ([]note.Note, error) {
-	var notes []note.Note
-	err := r.db.SelectContext(ctx, &notes, `
+	// Valid TipTap documents always contain an object brace; whitespace-only
+	// or empty blocks do not. That keeps the scan small, while the exact
+	// whitespace rule (tabs, newlines, NBSP, ...) is applied in Go because
+	// SQLite's TRIM only strips the characters it is told about.
+	var candidates []note.Note
+	if err := r.db.SelectContext(ctx, &candidates, `
 		SELECT id, title, content, blocks
 		FROM notes
-		WHERE TRIM(blocks) = '' AND TRIM(content) <> ''
-		ORDER BY created_at, id`)
-	if err != nil {
+		WHERE instr(blocks, '{') = 0
+		ORDER BY created_at, id`); err != nil {
 		return nil, err
+	}
+	notes := make([]note.Note, 0, len(candidates))
+	for _, n := range candidates {
+		if strings.TrimSpace(n.Blocks) != "" || strings.TrimSpace(n.Content) == "" {
+			continue
+		}
+		notes = append(notes, n)
 	}
 	return notes, nil
 }
@@ -482,8 +499,17 @@ func (r *NoteRepo) BackfillBlocks(ctx context.Context, noteID, blocks string) er
 		return err
 	}
 	defer tx.Rollback()
-	if _, err := tx.ExecContext(ctx, `UPDATE notes SET blocks=? WHERE id=?`, blocks, noteID); err != nil {
+	res, err := tx.ExecContext(ctx, `UPDATE notes SET blocks=? WHERE id=? AND instr(blocks, '{') = 0`, blocks, noteID)
+	if err != nil {
 		return err
+	}
+	affected, err := res.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if affected == 0 {
+		// A concurrent save already wrote valid blocks; never overwrite it.
+		return note.ErrNotLegacy
 	}
 	if err := r.storeLinksWith(ctx, tx, noteID, blocks); err != nil {
 		return err
