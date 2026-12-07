@@ -1093,3 +1093,124 @@ func TestNoteRepo_FindBacklinks(t *testing.T) {
 		})
 	}
 }
+
+func TestNoteRepo_LegacyBlocksBackfill(t *testing.T) {
+	db, err := Open(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+
+	repo := NewNoteRepo(db)
+	ctx := context.Background()
+
+	target := &note.Note{Title: "Target Note", Status: note.StatusDraft}
+	if err := repo.Create(ctx, target); err != nil {
+		t.Fatalf("create target: %v", err)
+	}
+
+	legacy := &note.Note{
+		Title:   "Legacy Note",
+		Content: "# Legacy\n\nSee [[Target Note]]",
+		Status:  note.StatusDraft,
+	}
+	if err := repo.Create(ctx, legacy); err != nil {
+		t.Fatalf("create legacy: %v", err)
+	}
+
+	// A whitespace-only blocks value reaches the database only outside the
+	// normal create/update path (those reject malformed JSON). It must still
+	// count as legacy.
+	now := time.Now()
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO notes (id,title,content,blocks,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?)`,
+		"whitespace", "Whitespace Blocks", "plain text", "   ", note.StatusDraft, now, now,
+	); err != nil {
+		t.Fatalf("insert whitespace-blocks note: %v", err)
+	}
+
+	empty := &note.Note{Title: "Empty Note", Content: "   ", Status: note.StatusDraft}
+	if err := repo.Create(ctx, empty); err != nil {
+		t.Fatalf("create empty: %v", err)
+	}
+
+	currentBlocks := `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"already blocks"}]}]}`
+	current := &note.Note{Title: "Current Note", Blocks: currentBlocks, Status: note.StatusDraft}
+	if err := repo.Create(ctx, current); err != nil {
+		t.Fatalf("create current: %v", err)
+	}
+
+	before, err := repo.FindByID(ctx, legacy.ID)
+	if err != nil || before == nil {
+		t.Fatalf("find legacy before: %v", err)
+	}
+
+	legacyNotes, err := repo.FindLegacyBlocks(ctx)
+	if err != nil {
+		t.Fatalf("find legacy blocks: %v", err)
+	}
+	if len(legacyNotes) != 2 {
+		t.Fatalf("legacy notes = %d, want 2 (legacy + whitespace)", len(legacyNotes))
+	}
+	gotIDs := map[string]bool{}
+	for _, n := range legacyNotes {
+		gotIDs[n.ID] = true
+	}
+	if !gotIDs[legacy.ID] || !gotIDs["whitespace"] {
+		t.Fatalf("legacy ids = %+v, want legacy and whitespace", gotIDs)
+	}
+
+	converted := `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"See [[Target Note]]"}]}]}`
+	if err := repo.BackfillBlocks(ctx, legacy.ID, converted); err != nil {
+		t.Fatalf("backfill blocks: %v", err)
+	}
+
+	after, err := repo.FindByID(ctx, legacy.ID)
+	if err != nil || after == nil {
+		t.Fatalf("find legacy after: %v", err)
+	}
+	if after.Blocks != converted {
+		t.Errorf("blocks = %q, want %q", after.Blocks, converted)
+	}
+	if after.Content != before.Content {
+		t.Errorf("content changed: got %q, want %q", after.Content, before.Content)
+	}
+	if !after.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Errorf("updated_at changed: got %v, want %v", after.UpdatedAt, before.UpdatedAt)
+	}
+
+	links, err := repo.FindAllLinks(ctx)
+	if err != nil {
+		t.Fatalf("find links: %v", err)
+	}
+	if len(links) != 1 || links[0].NoteID != legacy.ID || links[0].TargetNoteID != target.ID {
+		t.Fatalf("links = %+v, want legacy -> target", links)
+	}
+
+	remaining, err := repo.FindLegacyBlocks(ctx)
+	if err != nil {
+		t.Fatalf("find legacy after backfill: %v", err)
+	}
+	if len(remaining) != 1 || remaining[0].ID != "whitespace" {
+		t.Fatalf("remaining = %+v, want only whitespace note", remaining)
+	}
+
+	if err := repo.BackfillBlocks(ctx, "whitespace", converted); err != nil {
+		t.Fatalf("backfill whitespace: %v", err)
+	}
+	remaining, err = repo.FindLegacyBlocks(ctx)
+	if err != nil {
+		t.Fatalf("find legacy after second backfill: %v", err)
+	}
+	if len(remaining) != 0 {
+		t.Fatalf("remaining after second backfill = %+v, want none", remaining)
+	}
+
+	currentAfter, err := repo.FindByID(ctx, current.ID)
+	if err != nil || currentAfter == nil {
+		t.Fatalf("find current: %v", err)
+	}
+	if currentAfter.Blocks != currentBlocks {
+		t.Errorf("current note blocks changed: %q", currentAfter.Blocks)
+	}
+}

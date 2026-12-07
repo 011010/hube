@@ -78,6 +78,14 @@ func (m *mockRepo) Graph(ctx context.Context) (*note.Graph, error) {
 	return &note.Graph{}, nil
 }
 
+func (m *mockRepo) FindLegacyBlocks(ctx context.Context) ([]note.Note, error) {
+	return nil, nil
+}
+
+func (m *mockRepo) BackfillBlocks(ctx context.Context, noteID, blocks string) error {
+	return nil
+}
+
 func TestService_Create_NormalizesAndValidates(t *testing.T) {
 	repo := &mockRepo{}
 	svc := NewService(repo)

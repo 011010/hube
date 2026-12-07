@@ -359,6 +359,21 @@ func (r *NoteRepo) FindAll(ctx context.Context, folderID *string) ([]note.Note, 
 	return notes, nil
 }
 
+// FindLegacyBlocks returns notes whose blocks are empty after trimming and
+// whose content has visible text. The backfill converts these once at boot.
+func (r *NoteRepo) FindLegacyBlocks(ctx context.Context) ([]note.Note, error) {
+	var notes []note.Note
+	err := r.db.SelectContext(ctx, &notes, `
+		SELECT id, title, content, blocks
+		FROM notes
+		WHERE TRIM(blocks) = '' AND TRIM(content) <> ''
+		ORDER BY created_at, id`)
+	if err != nil {
+		return nil, err
+	}
+	return notes, nil
+}
+
 func (r *NoteRepo) FindByID(ctx context.Context, id string) (*note.Note, error) {
 	var row noteRow
 	err := r.db.GetContext(ctx, &row, `SELECT id,title,content,blocks,status,folder_id,created_at,updated_at FROM notes WHERE id = ?`, id)
@@ -457,17 +472,42 @@ func (r *NoteRepo) Update(ctx context.Context, n *note.Note) error {
 	return r.SetTags(ctx, n.ID, n.Tags)
 }
 
+// BackfillBlocks stores converted blocks for a legacy note and refreshes its
+// wikilinks in one transaction. Content and updated_at stay untouched: the
+// user did not edit the note. A failed link refresh rolls the blocks back so
+// the note remains legacy and is retried on the next boot.
+func (r *NoteRepo) BackfillBlocks(ctx context.Context, noteID, blocks string) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `UPDATE notes SET blocks=? WHERE id=?`, blocks, noteID); err != nil {
+		return err
+	}
+	if err := r.storeLinksWith(ctx, tx, noteID, blocks); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // storeLinks replaces the stored `[[Title]]` links for a note based on its
 // current blocks content. Titles that do not resolve to an existing note, or
 // that resolve back to the note itself, are silently skipped.
 func (r *NoteRepo) storeLinks(ctx context.Context, noteID string, blocks string) error {
-	if _, err := r.db.ExecContext(ctx, `DELETE FROM note_links WHERE note_id = ?`, noteID); err != nil {
+	return r.storeLinksWith(ctx, r.db, noteID, blocks)
+}
+
+// storeLinksWith is storeLinks against any executor so callers can include the
+// link refresh in their own transaction.
+func (r *NoteRepo) storeLinksWith(ctx context.Context, q sqlx.ExtContext, noteID string, blocks string) error {
+	if _, err := q.ExecContext(ctx, `DELETE FROM note_links WHERE note_id = ?`, noteID); err != nil {
 		return fmt.Errorf("clear links: %w", err)
 	}
 	titles := extractLinks(blocks)
 	for _, title := range titles {
 		var targetID string
-		err := r.db.GetContext(ctx, &targetID, `SELECT id FROM notes WHERE title = ? LIMIT 1`, title)
+		err := sqlx.GetContext(ctx, q, &targetID, `SELECT id FROM notes WHERE title = ? LIMIT 1`, title)
 		if err == sql.ErrNoRows {
 			continue
 		}
@@ -477,7 +517,7 @@ func (r *NoteRepo) storeLinks(ctx context.Context, noteID string, blocks string)
 		if targetID == noteID {
 			continue
 		}
-		if _, err := r.db.ExecContext(ctx, `INSERT OR IGNORE INTO note_links(note_id,target_note_id) VALUES(?,?)`, noteID, targetID); err != nil {
+		if _, err := q.ExecContext(ctx, `INSERT OR IGNORE INTO note_links(note_id,target_note_id) VALUES(?,?)`, noteID, targetID); err != nil {
 			return fmt.Errorf("insert link: %w", err)
 		}
 	}
