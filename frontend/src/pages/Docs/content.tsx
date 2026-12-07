@@ -31,6 +31,11 @@ const apiModules: [string, string][] = [
 
 const apiSpecialRows: (string | React.ReactNode)[][] = [
   ['GET', '/api/v1/notes/search?q=', 'FTS5 full-text search'],
+  ['GET', '/api/v1/notes/graph', 'Wikilink graph — nodes and edges'],
+  ['GET', '/api/v1/notes/{id}/backlinks', 'Notes linking to this note'],
+  ['GET', '/api/v1/notes/{id}/export', 'Export one note as Markdown'],
+  ['GET', '/api/v1/notes/{id}/properties', 'Read typed properties'],
+  ['PUT', '/api/v1/notes/{id}/properties', 'Replace typed properties'],
   ['POST', '/api/v1/notes/semantic-search', 'RAG search — body: { q, top_k }'],
   ['POST', '/api/v1/notes/clip', 'Clip a web article into a note — body: { url, folder_id? }'],
   ['GET', '/api/v1/events?from=&to=', 'Filter events by RFC3339 range'],
@@ -48,10 +53,13 @@ const apiSpecialRows: (string | React.ReactNode)[][] = [
 ]
 
 const configRows: (string | React.ReactNode)[][] = [
+  ['HUBE_API_TOKEN', '—', 'Required bearer token; the server refuses to start without it'],
   ['PORT', '8080', 'HTTP server port'],
   ['DB_PATH', './hube.db', 'SQLite database path'],
   ['BACKUP_DIR', './backups', 'Backup output directory'],
   ['BACKUP_RETAIN', '7', 'Number of backup files to keep'],
+  ['CLIP_SCRIPT', 'tools/clip/dist/clip.cjs', 'Web clip bundle path'],
+  ['CLIP_ALLOW_PRIVATE', '—', 'Set to 1 to allow private/loopback clip targets — dev and tests only'],
   ['ANTHROPIC_API_KEY', '—', 'Claude API key for AI playground'],
   ['OPENAI_API_KEY', '—', 'OpenAI-compatible API key'],
   ['OPENAI_BASE_URL', '—', <>Custom base URL (e.g. <Code>https://api.openrouter.ai/v1</Code>)</>],
@@ -76,7 +84,7 @@ const securityItems: (string | React.ReactNode)[] = [
   'Internal errors return a generic message — SQL details never leak to the client.',
   <>API keys are masked in the <Code>GET /api/v1/settings</Code> response.</>,
   <>href URLs are validated against an allowlist (<Code>http</Code> / <Code>https</Code> / <Code>mailto</Code> only).</>,
-  'No authentication yet — intended for local or VPN use. Protect with Caddy basic_auth or a VPN for external exposure.',
+  <>Authentication: every request except <Code>GET /health</Code> requires <Code>Authorization: Bearer &lt;HUBE_API_TOKEN&gt;</Code>; the server refuses to start without a token. The CLI sends <Code>HUBE_TOKEN</Code> and the web app stores the token in the browser.</>,
 ]
 
 export const docSections: DocSectionData[] = [
@@ -88,7 +96,7 @@ export const docSections: DocSectionData[] = [
         blocks: [
           {
             body: [
-              'hube is a self-hosted personal hub: tasks, notes, calendar, app launcher, wishlist, network diagrams, AI playground, and finance widgets — all backed by a single SQLite file.',
+              'hube is a self-hosted personal hub: tasks, notes, calendar, app launcher, wishlist, network diagrams, AI playground, and finance widgets — all backed by a single SQLite file. Notes use a block editor with wikilinks/backlinks, typed properties, saved views, full-text search, and web clipping.',
             ],
           },
         ],
@@ -203,7 +211,7 @@ GET /api/v1/tasks?project_id={id}`,
         blocks: [
           {
             body: [
-              'Markdown notes with tags, folder organisation, full-text search (FTS5), and optional semantic search via embeddings.',
+              'Block-based notes (TipTap) with a Markdown content mirror, tags, folder organisation, wikilinks and backlinks, typed properties, saved views, full-text search (FTS5), and optional semantic search via embeddings.',
             ],
           },
         ],
@@ -216,7 +224,9 @@ GET /api/v1/tasks?project_id={id}`,
               headers: ['Field', 'Type', 'Notes'],
               rows: [
                 ['title', 'string', 'Required'],
-                ['content', 'string', 'Markdown'],
+                ['content', 'string', 'Raw Markdown mirror — export and fallback'],
+                ['blocks', 'string', 'TipTap JSON editor state; legacy notes wrap their content into paragraphs until migrated'],
+                ['status', 'enum', <><Code>draft</Code> · <Code>in_progress</Code> · <Code>published</Code></>],
                 ['folder_id', 'string', 'Optional — links to a folder'],
                 ['tags', 'string[]', 'Array of tag strings'],
                 ['properties', 'NoteProperty[]', 'Typed key/value metadata. Read-only in note payloads; write it through the properties endpoint.'],
@@ -231,6 +241,9 @@ GET /api/v1/tasks?project_id={id}`,
           {
             bullets: [
               <>Filter by folder: <Code>GET /api/v1/notes?folder_id=&#123;id&#125;</Code></>,
+              <>Wikilinks: write <Code>[[Note title]]</Code> in the editor; known titles become links and unresolved targets stay muted. <Code>GET /api/v1/notes/&#123;id&#125;/backlinks</Code> lists the notes that reference this one, and <Code>GET /api/v1/notes/graph</Code> returns the full link graph.</>,
+              'Saved views: filter by status, tags, folder, and typed properties, then save up to 20 table or kanban views; they persist in settings.',
+              <>Single-note export: <Code>GET /api/v1/notes/&#123;id&#125;/export</Code> returns the note as Markdown.</>,
               <>Full-text search (FTS5): <Code>GET /api/v1/notes/search?q=keyword</Code> — searches title + content.</>,
               <>Semantic search (RAG): <Code>POST /api/v1/notes/semantic-search</Code> — requires <Code>OPENAI_API_KEY</Code> and <Code>OPENAI_EMBEDDING_MODEL</Code>. Returns the most semantically similar notes.</>,
               <><Code>GET /api/v1/notes/&#123;id&#125;/properties</Code> — returns the typed set.</>,
@@ -900,7 +913,8 @@ POST /api/v1/ai/chat
           {
             body: [
               <>
-                Base path: <Code>/api/v1</Code>. All endpoints accept and return JSON.
+                Base path: <Code>/api/v1</Code>. Every request except <Code>GET /health</Code> needs
+                <Code>Authorization: Bearer &lt;token&gt;</Code>. All endpoints accept and return JSON.
                 Max request body: <Code>2 MB</Code>.
               </>,
             ],
@@ -930,8 +944,10 @@ POST /api/v1/ai/chat
           {
             body: [
               <>
-                All configuration is done through environment variables. The server reads them at
-                startup — a restart is required when changing credentials. hube auto-loads a{' '}
+                Core configuration (<Code>PORT</Code>, <Code>DB_PATH</Code>, <Code>HUBE_API_TOKEN</Code>,
+                backups) is read from environment variables at startup — restart to change it. Integration
+                credentials are seeded into the settings database on first boot; afterwards the Settings
+                UI is the source of truth and changes apply without a restart. hube auto-loads a{' '}
                 <Code>.env</Code> file at the project root if present.
               </>,
             ],
@@ -949,11 +965,12 @@ POST /api/v1/ai/chat
         heading: 'Local development',
         blocks: [
           {
-            code: `# Backend
-cd backend
-go run ./cmd/api
+            code: `# Fastest path — API on :8080 + UI on :5173
+make dev
 
-# Frontend (separate terminal)
+# Or run each side separately
+cd backend && go run ./cmd/api
+
 cd frontend
 pnpm install
 pnpm dev`,
@@ -966,7 +983,13 @@ pnpm dev`,
       },
       {
         heading: 'Docker (production)',
-        blocks: [{ code: `docker compose -f docker-compose.prod.yml up -d` }],
+        blocks: [{
+          code: `# Caddy + published images
+docker compose -f docker-compose.prod.yml up -d
+
+# Deployment stack behind a shared Caddy network
+docker compose -f docker-compose.deploy.yml up -d --build`,
+        }],
       },
       {
         heading: 'Reverse proxy with Caddy',
@@ -978,9 +1001,10 @@ pnpm dev`,
                 Set <Code>HUBE_DOMAIN</Code> to your public domain so CORS is configured correctly.
               </>,
             ],
-            code: `# Caddyfile snippet
-hub.example.com {
-  reverse_proxy localhost:8080
+            code: `# Caddyfile snippet (matches the repo's Caddyfile)
+{$HUBE_DOMAIN} {
+  reverse_proxy /api/* api:8090
+  reverse_proxy /* web:80
 }`,
           },
         ],

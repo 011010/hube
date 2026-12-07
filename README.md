@@ -29,7 +29,9 @@ hube/
 │           ├── sqlite/ # SQLite repositories
 │           └── external/ # MoneyMonkey, PayPinga, Claude, OpenAI clients
 ├── frontend/           # React SPA (Vite + Tailwind)
-├── desktop/            # Tauri 2.0 desktop app (WIP)
+│   └── src-tauri/      # Tauri 2.0 desktop shell (WIP)
+├── tools/clip/         # Defuddle-based web clipper bundle
+├── docs/               # Roadmap and design/plan documents
 ├── docker-compose.yml
 └── Makefile
 ```
@@ -38,14 +40,14 @@ hube/
 
 ### Prerequisites
 
-- Go 1.22+
+- Go 1.26+
 - Node.js 22 + pnpm
 - (Optional) Docker
 
 ### Dev mode
 
 ```bash
-make dev          # starts API on :8090 + frontend on :5173 in parallel
+make dev          # starts API on :8080 + frontend on :5173 in parallel
 make dev-api      # API only
 make dev-ui       # frontend only
 ```
@@ -64,16 +66,31 @@ The web container exposes port `80`. The API is internal (only accessible by the
 
 | Variable | Default | Description |
 |---|---|---|
-| `HUBE_API_TOKEN` | — | **Required.** Bearer token the API requires on every request. Generate with `openssl rand -hex 32` |
-| `PORT` | `8090` | API listen port |
+| `HUBE_API_TOKEN` | — | **Required.** Bearer token the API requires on every request. The server refuses to start without it. Generate with `openssl rand -hex 32` |
+| `PORT` | `8080` | API listen port |
 | `DB_PATH` | `./hube.db` | SQLite database path |
-| `MONKEYAPI_URL` | — | MoneyMonkey base URL (finance) |
-| `MONKEYAPI_KEY` | — | MoneyMonkey API key |
-| `PAYPINGA_URL` | — | PayPinga base URL (card tracker) |
-| `PAYPINGA_KEY` | — | PayPinga API key |
-| `CLAUDE_API_KEY` | — | Anthropic API key (AI Playground) |
-| `OPENAI_BASE_URL` | — | OpenAI-compatible base URL (Ollama, OpenRouter, OpenCode) |
-| `OPENAI_API_KEY` | — | API key for the OpenAI-compatible provider |
+| `HUBE_DOMAIN` | — | Public domain added to the CORS allowlist (`https://` and `http://`) |
+| `BACKUP_DIR` | `./backups` | Directory for automatic backups |
+| `BACKUP_RETAIN` | `7` | Number of backup files to keep |
+
+Optional integrations:
+
+| Variable | Description |
+|---|---|
+| `ANTHROPIC_API_KEY` | Anthropic API key (AI Playground) |
+| `OPENAI_API_KEY` | API key for an OpenAI-compatible provider |
+| `OPENAI_BASE_URL` | OpenAI-compatible base URL (Ollama, OpenRouter, OpenCode) |
+| `OPENAI_MODEL` | Chat model name |
+| `OPENAI_EMBEDDING_MODEL` | Embedding model for semantic note search |
+| `MONKEYAPI_URL`, `MONKEYAPI_KEY` | MoneyMonkey base URL and API key (finance) |
+| `PAYPINGA_URL`, `PAYPINGA_KEY` | PayPinga base URL and API key (card tracker) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | SMTP settings for the task digest email |
+| `CLIP_SCRIPT` | Clip bundle path (default `tools/clip/dist/clip.cjs`) |
+| `CLIP_ALLOW_PRIVATE` | Set to `1` to allow clipping private/loopback URLs — dev and tests only |
+
+Integration settings are seeded from these variables on first boot. After that the
+database (and the Settings UI) is the source of truth, so changes apply without a
+restart. The in-app **Docs → Configuration** page lists every variable.
 
 ## Authentication
 
@@ -105,7 +122,7 @@ hube notes                   # list notes with preview
 hube transactions            # finance summary + recent transactions
 ```
 
-`HUBE_URL` defaults to `http://localhost:8090`. Point it at your Pi or VPS:
+`HUBE_URL` defaults to `http://localhost:8080`. Point it at your Pi or VPS:
 
 ```bash
 HUBE_URL=http://tu-pi:8090 hube tasks --status todo
@@ -113,28 +130,43 @@ HUBE_URL=http://tu-pi:8090 hube tasks --status todo
 
 ## API reference
 
-Base path: `/api/v1`
+Base path: `/api/v1`. Every request except `GET /health` needs `Authorization: Bearer <token>`.
+
+Resource endpoints:
 
 | Method | Path | Description |
 |---|---|---|
-| `GET` | `/tasks` | List tasks (optional `?status=`) |
-| `POST` | `/tasks` | Create task |
-| `PUT` | `/tasks/{id}` | Update task |
-| `DELETE` | `/tasks/{id}` | Delete task |
-| `GET` | `/notes` | List notes |
-| `POST` | `/notes` | Create note |
-| `PUT` | `/notes/{id}` | Update note |
-| `DELETE` | `/notes/{id}` | Delete note |
-| `GET` | `/folders` | List folders |
-| `GET` | `/events` | List calendar events |
-| `GET` | `/projects` | List projects |
-| `GET` | `/apps` | List launcher apps |
-| `GET` | `/settings` | Get all settings |
-| `PUT` | `/settings` | Update settings |
-| `GET` | `/finance/summary` | Balance + recent transactions |
-| `GET` | `/cards/summary` | Card tracker summary |
-| `POST` | `/ai/chat` | AI Playground — send message to agent |
-| `GET` | `/health` | Health check |
+| `GET`, `POST` | `/tasks` | List (`?status=`, `?project_id=`) or create |
+| `GET`, `PUT`, `DELETE` | `/tasks/{id}` | Read, partial update, delete |
+| `GET`, `POST` | `/notes` | List (`?folder_id=`) or create |
+| `GET`, `PUT`, `DELETE` | `/notes/{id}` | Read, partial update, delete |
+| `GET` | `/notes/search?q=` | FTS5 full-text search |
+| `GET` | `/notes/graph` | Wikilink graph (nodes + edges) |
+| `GET` | `/notes/{id}/backlinks` | Notes that link to this note |
+| `GET` | `/notes/{id}/export` | Export one note as Markdown |
+| `GET`, `PUT` | `/notes/{id}/properties` | Read or replace typed properties |
+| `POST` | `/notes/semantic-search` | RAG search — body: `{ q, top_k }` |
+| `POST` | `/notes/clip` | Clip a web article — body: `{ url, folder_id? }` |
+| `GET`, `POST` | `/folders` | List or create folders |
+| `PUT`, `DELETE` | `/folders/{id}` | Rename/reparent or delete |
+| `GET`, `POST` | `/events` | List (`?from=`, `?to=`) or create |
+| `GET`, `PUT`, `DELETE` | `/events/{id}` | Read, update, delete |
+| `GET`, `POST` | `/apps` | List or create launcher apps |
+| `GET`, `PUT`, `DELETE` | `/apps/{id}` | Read, update, delete |
+| `GET`, `POST` | `/projects` | List or create projects |
+| `GET`, `PUT`, `DELETE` | `/projects/{id}` | Read, update, delete |
+| `GET`, `POST` | `/wishlist` | List or create wishlist items |
+| `GET`, `PUT`, `DELETE` | `/wishlist/{id}` | Read, update, delete |
+| `GET`, `POST` | `/diagrams` | List or create diagrams |
+| `GET`, `PUT`, `DELETE` | `/diagrams/{id}` | Read, update, delete |
+| `GET`, `PUT` | `/settings` | Read (keys masked) or update settings |
+| `POST` | `/email/digest` | Send the task digest email via SMTP |
+| `GET` | `/finance/summary` | MoneyMonkey balance + transactions |
+| `GET` | `/cards/summary` | PayPinga card tracker summary |
+| `POST` | `/ai/chat` | AI Playground — body: `{ messages[] }` |
+| `POST` | `/backup` | Trigger an immediate database backup |
+| `GET` | `/export` | Download a ZIP export of all data |
+| `GET` | `/health` | Health check — no auth |
 
 ## Roadmap
 
