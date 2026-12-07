@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	appnote "github.com/husari/hube/internal/application/note"
 	"github.com/husari/hube/internal/domain/note"
 )
 
@@ -97,6 +98,31 @@ func TestExtractLinks(t *testing.T) {
 			name:   "duplicate links deduplicated",
 			blocks: `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"[[Note A]] again [[Note A]]"}]}]}`,
 			want:   []string{"Note A"},
+		},
+		{
+			name:   "html-escaped ampersand",
+			blocks: `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"See [[R\u0026D]] for details"}]}]}`,
+			want:   []string{"R&D"},
+		},
+		{
+			name:   "html-escaped angle bracket",
+			blocks: `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"See [[A \u003c B]]"}]}]}`,
+			want:   []string{"A < B"},
+		},
+		{
+			name:   "escaped quotes",
+			blocks: `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"See [[Bob's \"Note\"]]"}]}]}`,
+			want:   []string{`Bob's "Note"`},
+		},
+		{
+			name:   "escaped backslash",
+			blocks: `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"See [[C:\\path]]"}]}]}`,
+			want:   []string{`C:\path`},
+		},
+		{
+			name:   "ignores attributes",
+			blocks: `{"type":"doc","content":[{"type":"paragraph","attrs":{"data":"[[Not A Link]]"},"content":[{"type":"text","text":"plain"}]}]}`,
+			want:   nil,
 		},
 	}
 
@@ -1091,5 +1117,295 @@ func TestNoteRepo_FindBacklinks(t *testing.T) {
 				t.Fatalf("FindBacklinks() = %+v, want %+v", got, want)
 			}
 		})
+	}
+}
+
+func TestNoteRepo_LegacyBlocksBackfill(t *testing.T) {
+	db, err := Open(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+
+	repo := NewNoteRepo(db)
+	ctx := context.Background()
+
+	target := &note.Note{Title: "Target Note", Status: note.StatusDraft}
+	if err := repo.Create(ctx, target); err != nil {
+		t.Fatalf("create target: %v", err)
+	}
+
+	legacy := &note.Note{
+		Title:   "Legacy Note",
+		Content: "# Legacy\n\nSee [[Target Note]]",
+		Status:  note.StatusDraft,
+	}
+	if err := repo.Create(ctx, legacy); err != nil {
+		t.Fatalf("create legacy: %v", err)
+	}
+
+	// A whitespace-only blocks value reaches the database only outside the
+	// normal create/update path (those reject malformed JSON). It must still
+	// count as legacy.
+	now := time.Now()
+	if _, err := db.ExecContext(ctx,
+		`INSERT INTO notes (id,title,content,blocks,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?)`,
+		"whitespace", "Whitespace Blocks", "plain text", "   ", note.StatusDraft, now, now,
+	); err != nil {
+		t.Fatalf("insert whitespace-blocks note: %v", err)
+	}
+
+	empty := &note.Note{Title: "Empty Note", Content: "   ", Status: note.StatusDraft}
+	if err := repo.Create(ctx, empty); err != nil {
+		t.Fatalf("create empty: %v", err)
+	}
+
+	currentBlocks := `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"already blocks"}]}]}`
+	current := &note.Note{Title: "Current Note", Blocks: currentBlocks, Status: note.StatusDraft}
+	if err := repo.Create(ctx, current); err != nil {
+		t.Fatalf("create current: %v", err)
+	}
+
+	before, err := repo.FindByID(ctx, legacy.ID)
+	if err != nil || before == nil {
+		t.Fatalf("find legacy before: %v", err)
+	}
+
+	legacyNotes, err := repo.FindLegacyBlocks(ctx)
+	if err != nil {
+		t.Fatalf("find legacy blocks: %v", err)
+	}
+	if len(legacyNotes) != 2 {
+		t.Fatalf("legacy notes = %d, want 2 (legacy + whitespace)", len(legacyNotes))
+	}
+	gotIDs := map[string]bool{}
+	for _, n := range legacyNotes {
+		gotIDs[n.ID] = true
+	}
+	if !gotIDs[legacy.ID] || !gotIDs["whitespace"] {
+		t.Fatalf("legacy ids = %+v, want legacy and whitespace", gotIDs)
+	}
+
+	converted := `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"See [[Target Note]]"}]}]}`
+	if err := repo.BackfillBlocks(ctx, legacy.ID, converted); err != nil {
+		t.Fatalf("backfill blocks: %v", err)
+	}
+
+	after, err := repo.FindByID(ctx, legacy.ID)
+	if err != nil || after == nil {
+		t.Fatalf("find legacy after: %v", err)
+	}
+	if after.Blocks != converted {
+		t.Errorf("blocks = %q, want %q", after.Blocks, converted)
+	}
+	if after.Content != before.Content {
+		t.Errorf("content changed: got %q, want %q", after.Content, before.Content)
+	}
+	if !after.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Errorf("updated_at changed: got %v, want %v", after.UpdatedAt, before.UpdatedAt)
+	}
+
+	links, err := repo.FindAllLinks(ctx)
+	if err != nil {
+		t.Fatalf("find links: %v", err)
+	}
+	if len(links) != 1 || links[0].NoteID != legacy.ID || links[0].TargetNoteID != target.ID {
+		t.Fatalf("links = %+v, want legacy -> target", links)
+	}
+
+	remaining, err := repo.FindLegacyBlocks(ctx)
+	if err != nil {
+		t.Fatalf("find legacy after backfill: %v", err)
+	}
+	if len(remaining) != 1 || remaining[0].ID != "whitespace" {
+		t.Fatalf("remaining = %+v, want only whitespace note", remaining)
+	}
+
+	if err := repo.BackfillBlocks(ctx, "whitespace", converted); err != nil {
+		t.Fatalf("backfill whitespace: %v", err)
+	}
+	remaining, err = repo.FindLegacyBlocks(ctx)
+	if err != nil {
+		t.Fatalf("find legacy after second backfill: %v", err)
+	}
+	if len(remaining) != 0 {
+		t.Fatalf("remaining after second backfill = %+v, want none", remaining)
+	}
+
+	currentAfter, err := repo.FindByID(ctx, current.ID)
+	if err != nil || currentAfter == nil {
+		t.Fatalf("find current: %v", err)
+	}
+	if currentAfter.Blocks != currentBlocks {
+		t.Errorf("current note blocks changed: %q", currentAfter.Blocks)
+	}
+}
+
+func TestNoteRepo_FindLegacyBlocks_WhitespaceVariants(t *testing.T) {
+	db, err := Open(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+
+	repo := NewNoteRepo(db)
+	ctx := context.Background()
+	now := time.Now()
+
+	cases := []struct {
+		name    string
+		blocks  string
+		content string
+		want    bool
+	}{
+		{name: "tab blocks", blocks: "\t", content: "text", want: true},
+		{name: "newline blocks", blocks: "\n", content: "text", want: true},
+		{name: "crlf blocks", blocks: "\r\n", content: "text", want: true},
+		{name: "nbsp blocks", blocks: "\u00a0", content: "text", want: true},
+		{name: "tab content", blocks: "", content: "\t", want: false},
+		{name: "newline content", blocks: "", content: "\n", want: false},
+		{name: "nbsp content", blocks: "", content: "\u00a0", want: false},
+		{name: "plain blocks", blocks: "plain", content: "text", want: false},
+	}
+
+	wantIDs := map[string]bool{}
+	for i, tc := range cases {
+		id := fmt.Sprintf("ws-%d", i)
+		if tc.want {
+			wantIDs[id] = true
+		}
+		if _, err := db.ExecContext(ctx,
+			`INSERT INTO notes (id,title,content,blocks,status,created_at,updated_at) VALUES (?,?,?,?,?,?,?)`,
+			id, tc.name, tc.content, tc.blocks, note.StatusDraft, now, now,
+		); err != nil {
+			t.Fatalf("insert %s: %v", tc.name, err)
+		}
+	}
+
+	got, err := repo.FindLegacyBlocks(ctx)
+	if err != nil {
+		t.Fatalf("find legacy blocks: %v", err)
+	}
+	gotIDs := map[string]bool{}
+	for _, n := range got {
+		gotIDs[n.ID] = true
+	}
+	if len(gotIDs) != len(wantIDs) {
+		t.Fatalf("legacy ids = %+v, want %+v", gotIDs, wantIDs)
+	}
+	for id := range wantIDs {
+		if !gotIDs[id] {
+			t.Errorf("missing legacy id %s (got %+v)", id, gotIDs)
+		}
+	}
+}
+
+func TestNoteRepo_BackfillLegacyBlocks_EndToEnd(t *testing.T) {
+	db, err := Open(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+
+	repo := NewNoteRepo(db)
+	ctx := context.Background()
+
+	for _, title := range []string{"R&D", "Target Note"} {
+		if err := repo.Create(ctx, &note.Note{Title: title, Status: note.StatusDraft}); err != nil {
+			t.Fatalf("create target %q: %v", title, err)
+		}
+	}
+
+	content := "# Welcome to hube Notes\n\nSee [[R&D]] and [[Target Note]].\n\nThis is **bold**."
+	legacy := &note.Note{Title: "Legacy", Content: content, Status: note.StatusDraft}
+	if err := repo.Create(ctx, legacy); err != nil {
+		t.Fatalf("create legacy: %v", err)
+	}
+	before, err := repo.FindByID(ctx, legacy.ID)
+	if err != nil || before == nil {
+		t.Fatalf("find legacy before: %v", err)
+	}
+
+	svc := appnote.NewService(repo)
+	migrated, err := svc.BackfillLegacyBlocks(ctx)
+	if err != nil {
+		t.Fatalf("backfill: %v", err)
+	}
+	if migrated != 1 {
+		t.Fatalf("migrated = %d, want 1", migrated)
+	}
+
+	after, err := repo.FindByID(ctx, legacy.ID)
+	if err != nil || after == nil {
+		t.Fatalf("find legacy after: %v", err)
+	}
+	for _, want := range []string{`"type":"heading"`, `"type":"bold"`} {
+		if !strings.Contains(after.Blocks, want) {
+			t.Errorf("blocks missing %s: %s", want, after.Blocks)
+		}
+	}
+	if after.Content != before.Content {
+		t.Errorf("content changed: got %q, want %q", after.Content, before.Content)
+	}
+	if !after.UpdatedAt.Equal(before.UpdatedAt) {
+		t.Errorf("updated_at changed: got %v, want %v", after.UpdatedAt, before.UpdatedAt)
+	}
+
+	for _, title := range []string{"R&D", "Target Note"} {
+		var targetID string
+		if err := db.GetContext(ctx, &targetID, `SELECT id FROM notes WHERE title = ?`, title); err != nil {
+			t.Fatalf("find target %q: %v", title, err)
+		}
+		backlinks, err := repo.FindBacklinks(ctx, targetID)
+		if err != nil {
+			t.Fatalf("find backlinks for %q: %v", title, err)
+		}
+		if len(backlinks) != 1 || !backlinks[0].Resolved {
+			t.Errorf("backlinks for %q = %+v, want one resolved", title, backlinks)
+		}
+	}
+
+	again, err := svc.BackfillLegacyBlocks(ctx)
+	if err != nil {
+		t.Fatalf("second backfill: %v", err)
+	}
+	if again != 0 {
+		t.Fatalf("second backfill migrated %d, want 0", again)
+	}
+}
+
+func TestNoteRepo_BackfillBlocks_DoesNotOverwriteNewerBlocks(t *testing.T) {
+	db, err := Open(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+
+	repo := NewNoteRepo(db)
+	ctx := context.Background()
+
+	n := &note.Note{Title: "Legacy", Content: "raw", Status: note.StatusDraft}
+	if err := repo.Create(ctx, n); err != nil {
+		t.Fatalf("create legacy: %v", err)
+	}
+
+	saved := `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"user edit"}]}]}`
+	n.Blocks = saved
+	if err := repo.Update(ctx, n); err != nil {
+		t.Fatalf("concurrent save: %v", err)
+	}
+
+	converted := `{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"backfill"}]}]}`
+	err = repo.BackfillBlocks(ctx, n.ID, converted)
+	if !errors.Is(err, note.ErrNotLegacy) {
+		t.Fatalf("BackfillBlocks() error = %v, want ErrNotLegacy", err)
+	}
+
+	after, err := repo.FindByID(ctx, n.ID)
+	if err != nil || after == nil {
+		t.Fatalf("find after: %v", err)
+	}
+	if after.Blocks != saved {
+		t.Errorf("blocks overwritten: got %q, want %q", after.Blocks, saved)
 	}
 }

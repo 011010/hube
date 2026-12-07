@@ -3,6 +3,7 @@ package note
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -22,6 +23,10 @@ type mockRepo struct {
 	findByProperty       string
 	findByPropertyKey    string
 	findByPropertyValue  string
+	legacyNotes          []note.Note
+	findLegacyErr        error
+	backfilled           map[string]string
+	backfillErrors       map[string]error
 }
 
 func (m *mockRepo) FindAll(ctx context.Context, folderID *string) ([]note.Note, error) {
@@ -76,6 +81,21 @@ func (m *mockRepo) FindBacklinks(ctx context.Context, noteID string) ([]note.Bac
 
 func (m *mockRepo) Graph(ctx context.Context) (*note.Graph, error) {
 	return &note.Graph{}, nil
+}
+
+func (m *mockRepo) FindLegacyBlocks(ctx context.Context) ([]note.Note, error) {
+	return m.legacyNotes, m.findLegacyErr
+}
+
+func (m *mockRepo) BackfillBlocks(ctx context.Context, noteID, blocks string) error {
+	if err := m.backfillErrors[noteID]; err != nil {
+		return err
+	}
+	if m.backfilled == nil {
+		m.backfilled = map[string]string{}
+	}
+	m.backfilled[noteID] = blocks
+	return nil
 }
 
 func TestService_Create_NormalizesAndValidates(t *testing.T) {
@@ -682,5 +702,97 @@ func TestService_ExportAgentMarkdown_ReservedKey(t *testing.T) {
 	}
 	if md != "" {
 		t.Errorf("expected empty markdown on error, got:\n%s", md)
+	}
+}
+
+func TestService_BackfillLegacyBlocks_ConvertsContent(t *testing.T) {
+	content := "# Welcome to hube Notes\n\nThis is your **Markdown** editor.\n\n- Write in the left pane\n- Preview renders on the right\n- FTS5 powers full-text search\n\n```go\nfmt.Println(\"Hello, hube!\")\n```"
+	repo := &mockRepo{legacyNotes: []note.Note{{ID: "n1", Content: content}}}
+	svc := NewService(repo)
+
+	migrated, err := svc.BackfillLegacyBlocks(context.Background())
+	if err != nil {
+		t.Fatalf("BackfillLegacyBlocks() error = %v", err)
+	}
+	if migrated != 1 {
+		t.Fatalf("migrated = %d, want 1", migrated)
+	}
+
+	blocks, ok := repo.backfilled["n1"]
+	if !ok {
+		t.Fatal("note n1 was not backfilled")
+	}
+	if !json.Valid([]byte(blocks)) {
+		t.Fatalf("blocks are not valid JSON: %q", blocks)
+	}
+	for _, want := range []string{`"type":"heading"`, `"type":"bold"`, `"type":"bulletList"`, `"type":"codeBlock"`} {
+		if !strings.Contains(blocks, want) {
+			t.Errorf("blocks missing %s: %s", want, blocks)
+		}
+	}
+}
+
+func TestService_BackfillLegacyBlocks_NoLegacyNotes(t *testing.T) {
+	repo := &mockRepo{}
+	migrated, err := NewService(repo).BackfillLegacyBlocks(context.Background())
+	if err != nil {
+		t.Fatalf("BackfillLegacyBlocks() error = %v", err)
+	}
+	if migrated != 0 {
+		t.Fatalf("migrated = %d, want 0", migrated)
+	}
+}
+
+func TestService_BackfillLegacyBlocks_ListError(t *testing.T) {
+	wantErr := errors.New("list failed")
+	repo := &mockRepo{findLegacyErr: wantErr}
+	_, err := NewService(repo).BackfillLegacyBlocks(context.Background())
+	if !errors.Is(err, wantErr) {
+		t.Fatalf("error = %v, want %v", err, wantErr)
+	}
+}
+
+func TestService_BackfillLegacyBlocks_ContinuesAfterWriteFailure(t *testing.T) {
+	repo := &mockRepo{
+		legacyNotes: []note.Note{
+			{ID: "bad", Content: "# bad"},
+			{ID: "good", Content: "# good"},
+		},
+		backfillErrors: map[string]error{"bad": errors.New("boom")},
+	}
+
+	migrated, err := NewService(repo).BackfillLegacyBlocks(context.Background())
+	if err != nil {
+		t.Fatalf("BackfillLegacyBlocks() error = %v", err)
+	}
+	if migrated != 1 {
+		t.Fatalf("migrated = %d, want 1", migrated)
+	}
+	if _, ok := repo.backfilled["good"]; !ok {
+		t.Error("good note was not backfilled after bad note failed")
+	}
+}
+
+func TestService_BackfillLegacyBlocks_SkipsNoLongerLegacy(t *testing.T) {
+	repo := &mockRepo{
+		legacyNotes: []note.Note{
+			{ID: "changed", Content: "# raw"},
+			{ID: "still", Content: "# raw"},
+		},
+		backfillErrors: map[string]error{"changed": note.ErrNotLegacy},
+	}
+
+	migrated, err := NewService(repo).BackfillLegacyBlocks(context.Background())
+	if err != nil {
+		t.Fatalf("BackfillLegacyBlocks() error = %v", err)
+	}
+	if migrated != 1 {
+		t.Fatalf("migrated = %d, want 1", migrated)
+	}
+	if _, ok := repo.backfilled["still"]; !ok {
+		t.Error("still-legacy note was not backfilled")
+	}
+	if _, ok := repo.backfilled["changed"]; ok {
+		t.Error("no-longer-legacy note was counted as backfilled")
 	}
 }

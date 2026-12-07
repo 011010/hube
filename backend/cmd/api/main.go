@@ -63,6 +63,11 @@ func main() {
 	appSvc := appapp.NewService(sqlite.NewAppRepo(db))
 	noteRepo := sqlite.NewNoteRepo(db)
 	noteSvc := appnote.NewService(noteRepo)
+	if migrated, err := noteSvc.BackfillLegacyBlocks(ctx); err != nil {
+		log.Printf("warn: note blocks backfill: %v", err)
+	} else if migrated > 0 {
+		log.Printf("backfilled blocks for %d legacy notes", migrated)
+	}
 	folderSvc := appfolder.NewService(sqlite.NewFolderRepo(db))
 	projectSvc := appproject.NewService(sqlite.NewProjectRepo(db))
 	wishlistSvc := appwishlist.NewService(sqlite.NewWishlistRepo(db))

@@ -1,6 +1,13 @@
 package note
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+// ErrNotLegacy is returned by BackfillBlocks when the note no longer has empty
+// blocks, for example because a concurrent save already wrote valid blocks.
+var ErrNotLegacy = errors.New("note is no longer legacy")
 
 type Repository interface {
 	FindAll(ctx context.Context, folderID *string) ([]Note, error)
@@ -11,6 +18,12 @@ type Repository interface {
 	Delete(ctx context.Context, id string) error
 	SetTags(ctx context.Context, noteID string, tags []string) error
 	SetProperties(ctx context.Context, noteID string, props []Property) error
+	// FindLegacyBlocks returns notes whose blocks are empty after trimming and
+	// whose content has visible text. The backfill converts these once at boot.
+	FindLegacyBlocks(ctx context.Context) ([]Note, error)
+	// BackfillBlocks stores converted blocks for a legacy note, refreshes its
+	// wikilinks, and leaves content and updated_at untouched.
+	BackfillBlocks(ctx context.Context, noteID, blocks string) error
 	// FindNoteIDByProperty returns the id of the first note holding the exact
 	// property value, or "" when none does. value is the JSON-encoded stored form.
 	FindNoteIDByProperty(ctx context.Context, key, value string) (string, error)
