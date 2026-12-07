@@ -225,7 +225,7 @@ GET /api/v1/tasks?project_id={id}`,
               rows: [
                 ['title', 'string', 'Required'],
                 ['content', 'string', 'Raw Markdown mirror — export and fallback'],
-                ['blocks', 'string', 'TipTap JSON editor state; legacy notes wrap their content into paragraphs until migrated'],
+                ['blocks', 'string', 'TipTap JSON editor state; legacy Markdown is converted once at startup'],
                 ['status', 'enum', <><Code>draft</Code> · <Code>in_progress</Code> · <Code>published</Code></>],
                 ['folder_id', 'string', 'Optional — links to a folder'],
                 ['tags', 'string[]', 'Array of tag strings'],
@@ -240,6 +240,7 @@ GET /api/v1/tasks?project_id={id}`,
         blocks: [
           {
             bullets: [
+              'Legacy backfill: notes created before the block editor keep their Markdown in content and get blocks on the next server start; content stays as the export fallback.',
               <>Filter by folder: <Code>GET /api/v1/notes?folder_id=&#123;id&#125;</Code></>,
               <>Wikilinks: write <Code>[[Note title]]</Code> in the editor; known titles become links and unresolved targets stay muted. <Code>GET /api/v1/notes/&#123;id&#125;/backlinks</Code> lists the notes that reference this one, and <Code>GET /api/v1/notes/graph</Code> returns the full link graph.</>,
               'Saved views: filter by status, tags, folder, and typed properties, then save up to 20 table or kanban views; they persist in settings.',

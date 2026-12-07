@@ -512,7 +512,7 @@ TMP=$(mktemp -d)
 DB_PATH="$TMP/hube.db" PORT=18090 HUBE_API_TOKEN=test /tmp/hube-api >"$TMP/first.log" 2>&1 &
 PID=$!
 for i in {1..50}; do curl -sf http://localhost:18090/health >/dev/null && break; sleep 0.1; done
-kill $PID; wait $PID 2>/dev/null
+kill -9 $PID; wait $PID 2>/dev/null
 
 # 2. Seed one legacy note (blocks empty, content has Markdown).
 python3 - "$TMP/hube.db" <<'PY'
@@ -532,19 +532,22 @@ PID=$!
 for i in {1..50}; do curl -sf http://localhost:18090/health >/dev/null && break; sleep 0.1; done
 grep "backfilled blocks for 1 legacy notes" "$TMP/second.log"
 curl -s -H "Authorization: Bearer test" http://localhost:18090/api/v1/notes/legacy-1
-kill $PID; wait $PID 2>/dev/null
+kill -9 $PID; wait $PID 2>/dev/null
 
 # 4. Third boot must not migrate anything.
 DB_PATH="$TMP/hube.db" PORT=18090 HUBE_API_TOKEN=test /tmp/hube-api >"$TMP/third.log" 2>&1 &
 PID=$!
 for i in {1..50}; do curl -sf http://localhost:18090/health >/dev/null && break; sleep 0.1; done
 if grep -q "backfilled blocks" "$TMP/third.log"; then echo "unexpected second backfill"; else echo "idempotent"; fi
-kill $PID; wait $PID 2>/dev/null
+kill -9 $PID; wait $PID 2>/dev/null
 ```
 
 Expected: step 3 prints the backfill log and JSON where `blocks` contains
 `"type":"heading"` and `"type":"bold"`, while `content` is still
 `# Hello\n\nThis is **bold**.`. Step 4 prints `idempotent`.
+
+The API catches `SIGTERM` via `signal.NotifyContext` but does not shut the HTTP
+server down, so the script uses `SIGKILL` for these throwaway processes.
 
 ## Verification Checklist
 

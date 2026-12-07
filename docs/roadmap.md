@@ -7,25 +7,6 @@ fit in a task title.
 
 ## Pending
 
-### Notes: migrate legacy Markdown to blocks
-
-**Status:** todo · **Priority:** medium
-
-Legacy notes predate the block editor: `blocks` is empty and `content` holds
-raw Markdown. The editor already wraps that text into paragraphs (`textToBlocks`
-in `frontend/src/utils/blocks.ts`), so notes are not blank, but the Markdown
-markers render literally — `#`, `**`, and fences included. Example:
-"Welcome to Notes".
-
-Next: convert legacy `content` with `note.MarkdownToBlocks`
-(`backend/internal/application/note/markdown.go`, already the converter behind
-web clip) when a note with empty `blocks` is opened or saved. Persist the result
-in `blocks` and keep the raw `content` as a fallback. Extend the converter for
-any legacy syntax that appears in real notes.
-
-Acceptance: a legacy note renders as headings, bold text, lists, and code
-blocks without losing content; exporting it still returns the original text.
-
 ### PWA: manifest and service worker
 
 **Status:** todo · **Priority:** medium
@@ -96,6 +77,9 @@ Calendar; recurrence and time zones survive the round trip.
 
 ## Closed recently
 
+- **Legacy Markdown backfill** — notes with empty `blocks` are converted from
+  `content` at startup; `content` and `updated_at` stay untouched. Shipped in
+  `ac1a106` (`6881251` adds the repository support).
 - **Wikilinks and backlinks** — PR #13 (`1f6fb81`, 2026-11-28); the live
   `GET /api/v1/notes/{id}/backlinks` returns 200.
 - **Typed note properties** — PR #9.
