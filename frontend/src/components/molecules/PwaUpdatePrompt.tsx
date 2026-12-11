@@ -1,8 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { RefreshCw, X } from 'lucide-react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { shouldRegisterServiceWorker } from '../../pwa/register'
 
 export function PwaUpdatePrompt() {
+  // `useRegisterSW` registers the service worker on mount, so the Tauri guard
+  // must run before the hook is ever called.
+  if (!shouldRegisterServiceWorker()) return null
+  return <PwaUpdatePromptToast />
+}
+
+function PwaUpdatePromptToast() {
   const registrationRef = useRef<ServiceWorkerRegistration | undefined>(undefined)
   const {
     needRefresh: [needRefresh, setNeedRefresh],

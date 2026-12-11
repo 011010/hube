@@ -21,6 +21,7 @@ import { NetworkPage } from './pages/Network'
 import { DocsPage } from './pages/Docs'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { PwaUpdatePrompt } from './components/molecules/PwaUpdatePrompt'
+import { shouldRegisterServiceWorker } from './pwa/register'
 
 const queryClient = new QueryClient()
 
@@ -81,7 +82,7 @@ function AppContent() {
           </Routes>
           </ErrorBoundary>
           </main>
-          <PwaUpdatePrompt />
+          {shouldRegisterServiceWorker() && <PwaUpdatePrompt />}
         </div>
       </div>
     </BrowserRouter>
