@@ -140,6 +140,11 @@ func main() {
 	backupSvc := backup.NewService(db, dbPath, os.Getenv("BACKUP_DIR"), 7)
 	go backupSvc.Run(ctx)
 
+	// Before serving, release reservations no live request can own: a previous
+	// process may have died between reserving a key and storing its response.
+	if err := middleware.ClearInFlightIdempotencyKeys(ctx, db); err != nil {
+		log.Printf("idempotency: clear in-flight reservations: %v", err)
+	}
 	go middleware.RunIdempotencyPurge(ctx, db)
 
 	exportSvc := backup.NewExportService(

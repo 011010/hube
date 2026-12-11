@@ -136,6 +136,21 @@ func TestIdempotency_ExcludedPath(t *testing.T) {
 	assert.Equal(t, 2, h.count, "the streaming chat endpoint is never captured")
 }
 
+func TestClearInFlightIdempotencyKeys(t *testing.T) {
+	db := newIdempotencyTestDB(t)
+	_, err := db.Exec(`INSERT INTO idempotency_keys (key, method, path, status, response) VALUES
+		('in-flight', 'POST', '/a', 0, ''),
+		('completed', 'POST', '/a', 201, '{"id":"n1"}')`)
+	require.NoError(t, err)
+
+	require.NoError(t, ClearInFlightIdempotencyKeys(context.Background(), db))
+
+	var keys []string
+	require.NoError(t, db.Select(&keys, `SELECT key FROM idempotency_keys ORDER BY key`))
+	assert.Equal(t, []string{"completed"}, keys,
+		"only the reservation no live request can own is cleared")
+}
+
 func TestRunIdempotencyPurge(t *testing.T) {
 	db := newIdempotencyTestDB(t)
 	_, err := db.Exec(`INSERT INTO idempotency_keys (key, method, path, created_at) VALUES

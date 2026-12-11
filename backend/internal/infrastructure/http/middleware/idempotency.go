@@ -107,6 +107,16 @@ func Idempotency(db *sqlx.DB) func(http.Handler) http.Handler {
 	}
 }
 
+// ClearInFlightIdempotencyKeys deletes reservations left behind by a process
+// that died between reserving a key and storing its response. It runs once at
+// boot, before the server accepts requests, when no live request can own a
+// status = 0 row; otherwise every replay of that key would get a 409
+// "in progress" and stall the client queue.
+func ClearInFlightIdempotencyKeys(ctx context.Context, db *sqlx.DB) error {
+	_, err := db.ExecContext(ctx, `DELETE FROM idempotency_keys WHERE status = 0`)
+	return err
+}
+
 // RunIdempotencyPurge deletes idempotency rows older than 7 days once
 // immediately and then every hour until ctx is cancelled.
 func RunIdempotencyPurge(ctx context.Context, db *sqlx.DB) {
