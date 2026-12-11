@@ -117,6 +117,21 @@ describe('offline replay', () => {
     expect(entries[0].conflict).toBeUndefined()
   })
 
+  it('keeps a DELETE pending when it returns an in-progress 409', async () => {
+    await enqueueMutation({ ...base, id: 'd1', method: 'DELETE' })
+
+    const send = vi.fn().mockResolvedValue({ status: 409, data: { error: 'in progress' } })
+    const onAck = vi.fn()
+
+    const result = await replayQueue({ send, onAck })
+
+    expect(result).toEqual({ drained: false })
+    expect(onAck).not.toHaveBeenCalled()
+    const entries = await getQueue()
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({ id: 'd1', state: 'pending' })
+  })
+
   it('marks a 4xx validation error as failed and continues with other entities', async () => {
     await enqueueMutation({ ...base, id: 'm1', method: 'POST', body: {} })
     await enqueueMutation({ ...otherEntity, id: 'm2', method: 'POST', body: {} })

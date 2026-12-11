@@ -100,6 +100,13 @@ export async function replayQueue(deps: ReplayDeps): Promise<ReplayResult> {
 
     const { status, data } = response
 
+    if (status === 409 && isInProgress(data)) {
+      // The idempotency reservation is still open: retry on the next trigger.
+      // This wins over the DELETE success rule for every method.
+      halted = true
+      break
+    }
+
     if (isSuccess(status) || isDeleteSuccess(entry, status)) {
       deps.onAck(entry, response)
       await removeEntry(entry.id)
@@ -120,11 +127,6 @@ export async function replayQueue(deps: ReplayDeps): Promise<ReplayResult> {
     }
 
     if (status === 409) {
-      if (isInProgress(data)) {
-        // The idempotency reservation is still open: retry on the next trigger.
-        halted = true
-        break
-      }
       await updateEntry(entry.id, { state: 'conflict', conflict: conflictPayload(data) })
       blocked.add(entry.entityId)
       stoppedBy = 'conflict'
