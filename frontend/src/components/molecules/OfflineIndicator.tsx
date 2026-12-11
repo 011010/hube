@@ -1,26 +1,5 @@
-import { useEffect, useState } from 'react'
 import { WifiOff } from 'lucide-react'
-
-// eslint-disable-next-line react-refresh/only-export-components -- hook intentionally co-located with the indicator that consumes it
-export function useOnlineStatus(): boolean {
-  const [isOnline, setIsOnline] = useState(() =>
-    typeof navigator === 'undefined' ? true : navigator.onLine,
-  )
-
-  useEffect(() => {
-    const handleOnline = () => setIsOnline(true)
-    const handleOffline = () => setIsOnline(false)
-
-    window.addEventListener('online', handleOnline)
-    window.addEventListener('offline', handleOffline)
-    return () => {
-      window.removeEventListener('online', handleOnline)
-      window.removeEventListener('offline', handleOffline)
-    }
-  }, [])
-
-  return isOnline
-}
+import { useOnlineStatus } from '../../offline/net'
 
 export function OfflineIndicator() {
   const isOnline = useOnlineStatus()
