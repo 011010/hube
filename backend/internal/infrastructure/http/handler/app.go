@@ -66,9 +66,8 @@ func (h *AppHandler) update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, nil)
 		return
 	}
-	// Apps carry no updated_at, so there is no stored version to compare a
-	// client's precondition against: any supplied header is stale by
-	// definition and gets the current app back.
+	// Apps carry no updated_at, so there is no stored version to compare:
+	// checkPrecondition ignores the header for them.
 	if !checkPrecondition(w, r, time.Time{}, existing) {
 		return
 	}

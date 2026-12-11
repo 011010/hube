@@ -17,7 +17,14 @@ const expectedUpdatedAtHeader = "X-Expected-Updated-At"
 // returns true when the caller may continue: no header keeps the old
 // behaviour, and a header matching updatedAt passes. A malformed header is a
 // 400; a stale version writes 409 with the current entity and returns false.
+//
+// A zero updatedAt means the entity has no version to compare (the apps table
+// has no timestamp column; adding one is out of scope), so the header is
+// ignored and the write proceeds.
 func checkPrecondition(w http.ResponseWriter, r *http.Request, updatedAt time.Time, current any) bool {
+	if updatedAt.IsZero() {
+		return true
+	}
 	raw := r.Header.Get(expectedUpdatedAtHeader)
 	if raw == "" {
 		return true
