@@ -27,7 +27,9 @@ export function useOfflineQueue(): OfflineQueue {
       .then(initial => {
         if (active && !notified) setEntries(initial)
       })
-      .catch(() => undefined)
+      .catch(error => {
+        console.error('offline queue: initial read failed', error)
+      })
 
     return () => {
       active = false
