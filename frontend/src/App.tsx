@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient } from '@tanstack/react-query'
+import { QueryClient, useQueryClient } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
+import axios from 'axios'
 import { Menu } from 'lucide-react'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
@@ -30,6 +31,11 @@ import {
   createQueryPersister,
   shouldDehydrateQuery,
 } from './offline/queryPersist'
+import { http } from './services/api'
+import { idempotencyHeaders, isNetworkError } from './offline/net'
+import { startReplayLoop, type ReplayResponse } from './offline/replay'
+import { acknowledgeEntry } from './offline/useOfflineAction'
+import type { QueueEntry } from './offline/queue'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -41,6 +47,26 @@ const queryClient = new QueryClient({
 })
 
 const queryPersister = createQueryPersister()
+
+// Replay resolves for every HTTP status and rejects only when the request
+// never reached the server, which is what tells the replay loop to stop.
+async function sendEntry(entry: QueueEntry): Promise<ReplayResponse> {
+  try {
+    const response = await http.request({
+      method: entry.method,
+      url: entry.url,
+      data: entry.body,
+      headers: idempotencyHeaders(entry.id, entry.baseUpdatedAt),
+    })
+    return { status: response.status, data: response.data }
+  } catch (error) {
+    if (isNetworkError(error)) throw error
+    if (axios.isAxiosError(error) && error.response) {
+      return { status: error.response.status, data: error.response.data }
+    }
+    throw error
+  }
+}
 
 export default function App() {
   return (
@@ -64,7 +90,18 @@ export default function App() {
 
 function AppContent() {
   const { isAuthenticated } = useAuth()
+  const queryClient = useQueryClient()
   const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+
+  // Replay only with a token: without one every request would 401 and the
+  // loop would stop before draining anything.
+  useEffect(() => {
+    if (!isAuthenticated) return
+    return startReplayLoop({
+      send: sendEntry,
+      onAck: (entry, response) => acknowledgeEntry(queryClient, entry, response),
+    })
+  }, [queryClient, isAuthenticated])
 
   // Unauthenticated users get only the token gate — no sidebar, no routes.
   if (!isAuthenticated) return <AuthGate />
