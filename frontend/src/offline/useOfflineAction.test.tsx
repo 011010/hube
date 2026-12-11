@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto'
 import { act } from 'react'
 import { createRoot } from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
 import { AxiosError } from 'axios'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { http } from '../services/api'
@@ -169,6 +169,35 @@ describe('useOfflineAction', () => {
       state: 'pending',
     })
     expect(entries[0].body).toMatchObject({ title: 'offline', id: optimistic?.id })
+  })
+
+  it('enqueues and resolves optimistically while the browser is offline', async () => {
+    // onlineManager, not navigator.onLine, is what TanStack Query consults. A
+    // mutation with the default 'online' network mode would be paused in
+    // memory instead of reaching the enqueue path.
+    onlineManager.setOnline(false)
+    try {
+      request.mockRejectedValue(networkError())
+      const { result } = renderHook(() => useOfflineAction(noteAction()))
+
+      await act(async () => {
+        result.current.mutate({ title: 'offline' })
+      })
+      await flush()
+
+      expect(result.current.data).toMatchObject({ title: 'offline' })
+      const entries = await getQueue()
+      expect(entries).toHaveLength(1)
+      expect(entries[0]).toMatchObject({ method: 'POST', state: 'pending' })
+    } finally {
+      onlineManager.setOnline(true)
+      // A paused mutation (the regression) resumes now. Let it settle before
+      // the next test clears the shared IndexedDB queue.
+      await vi.waitFor(async () => {
+        expect(await getQueue()).not.toEqual([])
+      })
+      await idbStorage.removeItem(QUEUE_KEY)
+    }
   })
 
   it('sets the entity cache optimistically and invalidates after the ack', async () => {

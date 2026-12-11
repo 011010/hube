@@ -115,6 +115,10 @@ export function useOfflineAction<V, R>(
   const queryClient = useQueryClient()
 
   const mutation = useMutation<R, Error, V>({
+    // Attempt the request even when the browser reports itself offline: the
+    // enqueue path lives in the network-error catch, and the default 'online'
+    // mode would pause the mutation in memory (lost on reload) instead.
+    networkMode: 'always',
     mutationFn: async v => {
       const entityId = action.entityId?.(v) ?? crypto.randomUUID()
       const id = crypto.randomUUID()
