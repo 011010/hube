@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { BrowserRouter, Routes, Route } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClient } from '@tanstack/react-query'
+import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { Menu } from 'lucide-react'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
@@ -21,19 +22,43 @@ import { NetworkPage } from './pages/Network'
 import { DocsPage } from './pages/Docs'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { PwaUpdatePrompt } from './components/molecules/PwaUpdatePrompt'
+import { OfflineIndicator } from './components/molecules/OfflineIndicator'
 import { shouldRegisterServiceWorker } from './pwa/register'
+import { APP_VERSION } from './pwa/version'
+import {
+  QUERY_CACHE_MAX_AGE,
+  createQueryPersister,
+  shouldDehydrateQuery,
+} from './offline/queryPersist'
 
-const queryClient = new QueryClient()
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      networkMode: 'offlineFirst',
+      gcTime: QUERY_CACHE_MAX_AGE,
+    },
+  },
+})
+
+const queryPersister = createQueryPersister()
 
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={{
+        persister: queryPersister,
+        maxAge: QUERY_CACHE_MAX_AGE,
+        buster: APP_VERSION,
+        dehydrateOptions: { shouldDehydrateQuery },
+      }}
+    >
       <ThemeProvider>
         <AuthProvider>
           <AppContent />
         </AuthProvider>
       </ThemeProvider>
-    </QueryClientProvider>
+    </PersistQueryClientProvider>
   )
 }
 
@@ -49,6 +74,7 @@ function AppContent() {
       <div className="flex h-screen overflow-hidden bg-surface-base">
         <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
         <div className="flex flex-1 flex-col overflow-hidden">
+          <OfflineIndicator />
           {/* Mobile top bar */}
           <div className="pt-safe flex items-center gap-3 px-4 py-3 border-b border-border md:hidden">
             <button
