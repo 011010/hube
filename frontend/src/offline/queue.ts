@@ -125,9 +125,11 @@ export function enqueueMutation(mutation: NewMutation): Promise<QueueEntry> {
       )
       if (pendingPutIndex !== -1) {
         const existing = entries[pendingPutIndex]
+        // CRUD updates send partial bodies (e.g. a kanban move sends only
+        // {status}), so replacing the body would drop the earlier edit.
         const merged: QueueEntry = {
           ...existing,
-          body: entry.body,
+          body: mergeBody(existing.body, entry.body),
           baseUpdatedAt: earliest(existing.baseUpdatedAt, entry.baseUpdatedAt),
         }
         entries[pendingPutIndex] = merged

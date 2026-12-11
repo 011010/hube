@@ -46,12 +46,12 @@ describe('offline mutation queue', () => {
     expect(entries[0].createdAt).toEqual(expect.any(String))
   })
 
-  it('coalesces a pending PUT for the same entity', async () => {
+  it('coalesces a pending PUT for the same entity, merging the bodies', async () => {
     const first = await enqueueMutation({
       ...base,
       id: 'put-1',
       method: 'PUT',
-      body: { title: 'first' },
+      body: { title: 'first', status: 'todo' },
       baseUpdatedAt: '2026-01-01T00:00:00.000Z',
     })
     await enqueueMutation({
@@ -68,9 +68,31 @@ describe('offline mutation queue', () => {
     expect(entries[0]).toMatchObject({
       id: first.id,
       method: 'PUT',
-      body: { title: 'second' },
+      body: { title: 'second', status: 'todo' },
       baseUpdatedAt: '2026-01-01T00:00:00.000Z',
     })
+  })
+
+  it('keeps both fields when two coalesced PUTs carry disjoint partial bodies', async () => {
+    await enqueueMutation({
+      ...base,
+      id: 'put-1',
+      method: 'PUT',
+      body: { status: 'done' },
+      baseUpdatedAt: '2026-01-01T00:00:00.000Z',
+    })
+    const merged = await enqueueMutation({
+      ...base,
+      id: 'put-2',
+      method: 'PUT',
+      body: { title: 'renamed' },
+      baseUpdatedAt: '2026-01-02T00:00:00.000Z',
+    })
+
+    const entries = await getQueue()
+    expect(entries).toHaveLength(1)
+    expect(merged.body).toEqual({ status: 'done', title: 'renamed' })
+    expect(entries[0].body).toEqual({ status: 'done', title: 'renamed' })
   })
 
   it('merges a PUT into a pending POST for the same entity', async () => {
