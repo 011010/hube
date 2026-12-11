@@ -45,6 +45,7 @@ func NewRouter(
 	exportSvc *backup.ExportService,
 	allowedOrigins []string,
 	apiToken string,
+	idem func(http.Handler) http.Handler,
 ) http.Handler {
 	r := chi.NewRouter()
 
@@ -59,11 +60,14 @@ func NewRouter(
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins: allowedOrigins,
 		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-		AllowedHeaders: []string{"Accept", "Authorization", "Content-Type"},
+		AllowedHeaders: []string{"Accept", "Authorization", "Content-Type", "Idempotency-Key"},
 	}))
 	// Auth runs after CORS so that 401 responses still carry CORS headers and
 	// browsers can read the status code instead of a CORS error.
 	r.Use(middleware.Auth(apiToken))
+	// Idempotency runs inside Auth: only authenticated mutating requests are
+	// captured, and the Recoverer outside still contains a panicking handler.
+	r.Use(idem)
 
 	r.Route("/api/v1", func(r chi.Router) {
 		r.Route("/tasks", handler.NewTaskHandler(taskSvc).Routes())
