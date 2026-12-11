@@ -38,6 +38,32 @@ function noteAction(overrides: Partial<OfflineAction<{ title: string }, Note>> =
   return action
 }
 
+interface Edit {
+  id: string
+  data: { title: string }
+}
+
+interface CachedNote {
+  id: string
+  title: string
+  updated_at?: string
+}
+
+function updateAction(
+  overrides: Partial<OfflineAction<Edit, CachedNote>> = {},
+): OfflineAction<Edit, CachedNote> {
+  return {
+    method: 'PUT',
+    url: v => `/notes/${v.id}`,
+    body: v => v.data,
+    entityId: v => v.id,
+    entityKeys: (_v, entityId) => [['notes'], ['note', entityId]],
+    itemKey: (_v, entityId) => ['note', entityId],
+    optimistic: (v, entityId) => ({ id: entityId, title: v.data.title }),
+    ...overrides,
+  }
+}
+
 // react-query schedules its notifications on the macrotask queue, so one more
 // act tick is needed for the hook result to reflect the settled mutation.
 async function flush() {
@@ -205,5 +231,77 @@ describe('useOfflineAction', () => {
     expect(caught).toBeInstanceOf(AxiosError)
     expect(await getQueue()).toEqual([])
     expect(setQueryData).not.toHaveBeenCalled()
+  })
+
+  it('reads the base version from the item cache when the body has none', async () => {
+    request.mockResolvedValue({ status: 200, data: { id: 'n1', title: 'server' } })
+    const { result, queryClient } = renderHook(() => useOfflineAction(updateAction()))
+    queryClient.setQueryData(['note', 'n1'], {
+      id: 'n1',
+      title: 'cached',
+      updated_at: '2026-01-01T00:00:00Z',
+    })
+
+    await act(async () => {
+      await result.current.mutateAsync({ id: 'n1', data: { title: 'edit' } })
+    })
+    await flush()
+
+    const config = request.mock.calls[0][0] as { headers: Record<string, string> }
+    expect(config.headers['X-Expected-Updated-At']).toBe('2026-01-01T00:00:00Z')
+  })
+
+  it('falls back to the list cache when the item cache is empty', async () => {
+    request.mockResolvedValue({ status: 200, data: { id: 'n1', title: 'server' } })
+    const { result, queryClient } = renderHook(() => useOfflineAction(updateAction()))
+    queryClient.setQueryData(['notes'], [
+      { id: 'other', title: 'other', updated_at: '2025-12-31T00:00:00Z' },
+      { id: 'n1', title: 'cached', updated_at: '2026-02-02T00:00:00Z' },
+    ])
+
+    await act(async () => {
+      await result.current.mutateAsync({ id: 'n1', data: { title: 'edit' } })
+    })
+    await flush()
+
+    const config = request.mock.calls[0][0] as { headers: Record<string, string> }
+    expect(config.headers['X-Expected-Updated-At']).toBe('2026-02-02T00:00:00Z')
+  })
+
+  it('omits the base header when nothing cached carries updated_at', async () => {
+    request.mockResolvedValue({ status: 200, data: { id: 'n1', title: 'server' } })
+    const { result, queryClient } = renderHook(() => useOfflineAction(updateAction()))
+    queryClient.setQueryData(['note', 'n1'], { id: 'n1', title: 'cached' })
+
+    await act(async () => {
+      await result.current.mutateAsync({ id: 'n1', data: { title: 'edit' } })
+    })
+    await flush()
+
+    const config = request.mock.calls[0][0] as { headers: Record<string, string> }
+    expect(config.headers).not.toHaveProperty('X-Expected-Updated-At')
+  })
+
+  it('stores the resolved base version in a queued edit', async () => {
+    request.mockRejectedValue(networkError())
+    const { result, queryClient } = renderHook(() => useOfflineAction(updateAction()))
+    queryClient.setQueryData(['note', 'n1'], {
+      id: 'n1',
+      title: 'cached',
+      updated_at: '2026-03-03T00:00:00Z',
+    })
+
+    await act(async () => {
+      await result.current.mutateAsync({ id: 'n1', data: { title: 'edit' } })
+    })
+    await flush()
+
+    const entries = await getQueue()
+    expect(entries).toHaveLength(1)
+    expect(entries[0]).toMatchObject({
+      method: 'PUT',
+      entityId: 'n1',
+      baseUpdatedAt: '2026-03-03T00:00:00Z',
+    })
   })
 })

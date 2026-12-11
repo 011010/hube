@@ -38,6 +38,43 @@ function sameKey(a: unknown[], b: unknown[]): boolean {
   return a.length === b.length && a.every((part, index) => part === b[index])
 }
 
+function updatedAtOf(value: unknown): string | undefined {
+  if (!isPlainObject(value)) return undefined
+  const updatedAt = value.updated_at
+  return typeof updatedAt === 'string' ? updatedAt : undefined
+}
+
+/**
+ * The last server-known version of the entity: the item cache first, then any
+ * list cache that contains an element with this id. Optimistic values carry no
+ * `updated_at`, so a queued edit resolves this before seeding its optimistic
+ * copy and never uses its own optimistic value as the next base.
+ */
+function cachedBaseUpdatedAt<V, R>(
+  queryClient: QueryClient,
+  action: OfflineAction<V, R>,
+  v: V,
+  entityId: string,
+): string | undefined {
+  const itemKey = action.itemKey?.(v, entityId)
+  if (itemKey) {
+    const fromItem = updatedAtOf(queryClient.getQueryData(itemKey))
+    if (fromItem !== undefined) return fromItem
+  }
+
+  for (const key of action.entityKeys(v, entityId)) {
+    if (itemKey && sameKey(key, itemKey)) continue
+    for (const [, data] of queryClient.getQueriesData({ queryKey: key })) {
+      if (!Array.isArray(data)) continue
+      const match = data.find(item => isPlainObject(item) && item.id === entityId)
+      const fromList = updatedAtOf(match)
+      if (fromList !== undefined) return fromList
+    }
+  }
+
+  return undefined
+}
+
 // POST bodies carry the client-generated id so the server stores the same id
 // the optimistic entity (and its cache keys) already use. The backend accepts
 // a client id, which also makes a replayed create deterministic.
@@ -83,7 +120,11 @@ export function useOfflineAction<V, R>(
       const id = crypto.randomUUID()
       const url = action.url(v)
       const body = requestBody(action, v, entityId)
-      const baseUpdatedAt = action.baseUpdatedAt?.(v)
+      // Capture the server-known base before any optimistic seed: only data
+      // that came from the server may become the next queued edit's base.
+      const baseUpdatedAt =
+        action.baseUpdatedAt?.(v) ??
+        cachedBaseUpdatedAt(queryClient, action, v, entityId)
 
       try {
         const response = await http.request({
