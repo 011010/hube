@@ -67,7 +67,13 @@ Calendar; recurrence and time zones survive the round trip.
   query cache for offline reads, a persisted mutation queue that replays with
   idempotency keys and version preconditions, and a pending-changes drawer with
   conflict resolution. Shipped on `feat/pwa-offline` in `8c6cdf5` through
-  `e4f4a3b` (no PR yet); the manual E2E checklist passed.
+  `e4f4a3b` (no PR yet). Verified live: the service worker serves the shell with
+  the server down, cached notes render offline, offline edits queue with the
+  pending badge, reconnect replays exactly once, a concurrent edit is detected
+  as a conflict and Keep mine resolves it, killing the API does not log the user
+  out, and the update prompt loads the new build. Still unverified (manual only):
+  the browser install prompt UI, killing the app mid-replay, and offline
+  create-then-delete (covered by unit tests).
 - **Legacy Markdown backfill** — notes with empty `blocks` are converted from
   `content` at startup; `content` and `updated_at` stay untouched. Shipped in
   `ac1a106` (`6881251` adds the repository support).

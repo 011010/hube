@@ -119,7 +119,7 @@ hube installs as a Progressive Web App and keeps working without a connection.
 
 **Conflict policy**
 
-Queued writes send `X-Expected-Updated-At` with the version they were based on. If the entity changed on the server, the API returns `409` with the current copy and the editor shows a conflict banner: **Keep mine** retries your version against the server copy, **Use server** discards your queued write and loads the server version. Later writes for that entity wait until the conflict is resolved.
+Queued writes send `X-Expected-Updated-At` with the version they were based on. If the entity changed on the server, the API returns `409` with the current copy and the editor shows a conflict banner: **Keep mine** retries your version against the server copy, **Use server** discards your queued write and loads the server version.
 
 ## CLI
 
