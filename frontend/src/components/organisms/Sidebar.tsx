@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -11,8 +12,12 @@ import {
   Network,
   BookOpen,
   Settings,
+  CloudUpload,
 } from 'lucide-react'
 import { HubeLogo } from '../atoms/HubeLogo'
+import { Badge } from '../atoms/Badge'
+import { PendingChangesDrawer } from './PendingChangesDrawer'
+import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 import type { LucideIcon } from 'lucide-react'
 
 interface NavItem {
@@ -51,6 +56,9 @@ interface SidebarProps {
 }
 
 export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const { entries, pendingCount } = useOfflineQueue()
+
   return (
     <>
       {/* Mobile backdrop */}
@@ -88,6 +96,20 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
           ))}
         </nav>
 
+        {entries.length > 0 && (
+          <div className="px-3 pb-3">
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary"
+            >
+              <CloudUpload size={18} className="shrink-0" />
+              <span className="flex-1 text-left">Pending changes</span>
+              <Badge label={String(pendingCount)} variant={pendingCount > 0 ? 'warning' : 'default'} />
+            </button>
+          </div>
+        )}
+
         {/* Bottom navigation (collapse-ready wrapper) */}
         <div className="px-3 py-3 border-t border-border space-y-0.5">
           {bottomNav.map(({ to, label, icon: Icon }) => (
@@ -98,6 +120,8 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
           ))}
         </div>
       </aside>
+
+      <PendingChangesDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </>
   )
 }
