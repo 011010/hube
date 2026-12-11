@@ -108,7 +108,7 @@ describe('PendingChangesDrawer', () => {
     expect(text).toContain('HTTP 500')
   })
 
-  it('retries a failed entry by resetting it to pending', async () => {
+  it('retries a failed entry under a fresh id and clears the error', async () => {
     const { failed } = await seed()
     const container = await render()
 
@@ -119,9 +119,17 @@ describe('PendingChangesDrawer', () => {
     })
     await settle()
 
-    const entry = (await getQueue()).find(candidate => candidate.id === failed.id)
-    expect(entry?.state).toBe('pending')
-    expect(entry?.lastError).toBeUndefined()
+    const entries = await getQueue()
+    expect(entries.some(entry => entry.id === failed.id)).toBe(false)
+
+    const retried = entries.find(entry => entry.entityId === failed.entityId)!
+    expect(retried.id).not.toBe(failed.id)
+    expect(retried.state).toBe('pending')
+    expect(retried.lastError).toBeUndefined()
+    expect(retried.attempts).toBe(0)
+    expect(retried.method).toBe(failed.method)
+    expect(retried.url).toBe(failed.url)
+    expect(retried.entityKeys).toEqual(failed.entityKeys)
   })
 
   it('discards an entry', async () => {

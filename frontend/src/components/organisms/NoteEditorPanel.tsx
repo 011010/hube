@@ -7,7 +7,7 @@ import { BlockEditor } from './BlockEditor'
 import { IconButton } from '../atoms/IconButton'
 import { ConflictBanner } from '../molecules/ConflictBanner'
 import { textToBlocks } from '../../utils/blocks'
-import { removeEntry, updateEntry } from '../../offline/queue'
+import { removeEntry, rekeyEntry } from '../../offline/queue'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 import type { Folder, Note, NoteProperty, NoteStatus } from '../../types'
 import { useNoteTitles, type NoteInput } from '../../hooks/useNotes'
@@ -154,11 +154,8 @@ export function NoteEditorPanel({
   // reported; "Use server" drops the local write and adopts that copy.
   const keepMine = () => {
     if (!conflict) return
-    void updateEntry(conflict.id, {
-      state: 'pending',
-      baseUpdatedAt: serverCopy?.updated_at,
-      conflict: undefined,
-    })
+    // A fresh id is a fresh idempotency key: the old one already stored the 409.
+    void rekeyEntry(conflict.id, { baseUpdatedAt: serverCopy?.updated_at })
   }
 
   const useServer = () => {

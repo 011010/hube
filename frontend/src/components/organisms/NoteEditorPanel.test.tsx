@@ -100,6 +100,10 @@ describe('NoteEditorPanel conflict resolution', () => {
         </QueryClientProvider>,
       )
     })
+    // Let useOfflineQueue load the persisted conflict before interacting.
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 20))
+    })
 
     return { container, queryClient, onSave }
   }
@@ -108,8 +112,10 @@ describe('NoteEditorPanel conflict resolution', () => {
     const entry = await enqueueMutation({
       method: 'PUT',
       url: `/notes/${note.id}`,
+      body: { title: 'Local edit' },
       entityId: note.id,
       entityKeys: [['notes'], ['note', note.id]],
+      baseUpdatedAt: '2026-01-01T00:00:00Z',
     })
     await updateEntry(entry.id, { state: 'conflict', conflict: serverNote })
     return entry
@@ -143,5 +149,34 @@ describe('NoteEditorPanel conflict resolution', () => {
 
     expect(onSave).not.toHaveBeenCalled()
     expect((await getQueue()).some(candidate => candidate.id === entry.id)).toBe(false)
+  })
+
+  it('re-queues the conflict under a fresh id with the server base when keeping mine', async () => {
+    const entry = await seedConflict()
+    const { container } = await render()
+
+    await act(async () => {
+      findButton(container, 'Keep mine')!.dispatchEvent(
+        new MouseEvent('click', { bubbles: true }),
+      )
+    })
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 20))
+    })
+
+    const entries = await getQueue()
+    expect(entries.some(candidate => candidate.id === entry.id)).toBe(false)
+
+    const next = entries.find(candidate => candidate.entityId === note.id)!
+    expect(next.id).not.toBe(entry.id)
+    expect(next.state).toBe('pending')
+    expect(next.attempts).toBe(0)
+    expect(next.conflict).toBeUndefined()
+    expect(next.baseUpdatedAt).toBe(serverNote.updated_at)
+    expect(next.method).toBe(entry.method)
+    expect(next.url).toBe(entry.url)
+    expect(next.entityId).toBe(entry.entityId)
+    expect(next.entityKeys).toEqual(entry.entityKeys)
+    expect(next.body).toEqual(entry.body)
   })
 })

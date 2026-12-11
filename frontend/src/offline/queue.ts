@@ -181,6 +181,24 @@ export function removeEntry(id: string): Promise<void> {
   })
 }
 
+/**
+ * Re-queues an entry under a fresh idempotency key. The server may have stored
+ * the previous attempt's response under the old key (a 409 conflict or an
+ * error), so a user-initiated retry must not replay it. The mutation payload is
+ * kept; only the key, age, attempt count, and failure markers are reset.
+ */
+export function rekeyEntry(id: string, patch: Partial<QueueEntry> = {}): Promise<void> {
+  return updateEntry(id, {
+    id: crypto.randomUUID(),
+    createdAt: new Date().toISOString(),
+    attempts: 0,
+    state: 'pending',
+    conflict: undefined,
+    lastError: undefined,
+    ...patch,
+  })
+}
+
 export function subscribeQueue(listener: QueueListener): () => void {
   listeners.add(listener)
   return () => {

@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import { Badge } from '../atoms/Badge'
 import { Button } from '../atoms/Button'
 import { IconButton } from '../atoms/IconButton'
-import { removeEntry, updateEntry, type QueueEntry } from '../../offline/queue'
+import { removeEntry, rekeyEntry, type QueueEntry } from '../../offline/queue'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 
 interface PendingChangesDrawerProps {
@@ -83,7 +83,7 @@ export function PendingChangesDrawer({ open, onClose }: PendingChangesDrawerProp
                     <Button
                       size="sm"
                       variant="ghost"
-                      onClick={() => void updateEntry(entry.id, { state: 'pending', lastError: undefined })}
+                      onClick={() => void rekeyEntry(entry.id)}
                     >
                       Retry
                     </Button>
