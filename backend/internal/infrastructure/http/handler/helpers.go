@@ -4,9 +4,35 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 )
+
+// expectedUpdatedAtHeader carries the client's last known updated_at so a
+// replayed write can be rejected when the entity changed meanwhile.
+const expectedUpdatedAtHeader = "X-Expected-Updated-At"
+
+// checkPrecondition enforces the optional X-Expected-Updated-At header. It
+// returns true when the caller may continue: no header keeps the old
+// behaviour, and a header matching updatedAt passes. A malformed header is a
+// 400; a stale version writes 409 with the current entity and returns false.
+func checkPrecondition(w http.ResponseWriter, r *http.Request, updatedAt time.Time, current any) bool {
+	raw := r.Header.Get(expectedUpdatedAtHeader)
+	if raw == "" {
+		return true
+	}
+	expected, err := time.Parse(time.RFC3339Nano, raw)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, fmt.Errorf("invalid %s", expectedUpdatedAtHeader))
+		return false
+	}
+	if !updatedAt.Equal(expected) {
+		writeJSON(w, http.StatusConflict, map[string]any{"error": "conflict", "current": current})
+		return false
+	}
+	return true
+}
 
 // normalizeClientID validates an optional client-generated id. Empty means
 // "let the repository generate one"; anything else must be a UUID.

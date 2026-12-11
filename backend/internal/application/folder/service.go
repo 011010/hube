@@ -14,6 +14,10 @@ func (s *Service) List(ctx context.Context) ([]folder.Folder, error) {
 	return s.repo.FindAll(ctx)
 }
 
+func (s *Service) Get(ctx context.Context, id string) (*folder.Folder, error) {
+	return s.repo.FindByID(ctx, id)
+}
+
 func (s *Service) Create(ctx context.Context, f *folder.Folder) error {
 	return s.repo.Create(ctx, f)
 }

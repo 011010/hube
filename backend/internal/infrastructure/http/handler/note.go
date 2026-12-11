@@ -249,6 +249,9 @@ func (h *NoteHandler) update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, nil)
 		return
 	}
+	if !checkPrecondition(w, r, existing.UpdatedAt, existing) {
+		return
+	}
 	// Properties are managed by PUT /notes/{id}/properties, not by this
 	// endpoint. Preserve the stored set so decoding the body cannot echo
 	// unpersisted values back to the client. Clear the field first: the JSON
@@ -295,6 +298,20 @@ func (h *NoteHandler) getProperties(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *NoteHandler) putProperties(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	existing, err := h.svc.Get(r.Context(), id)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	if existing == nil {
+		writeError(w, http.StatusNotFound, nil)
+		return
+	}
+	if !checkPrecondition(w, r, existing.UpdatedAt, existing) {
+		return
+	}
+
 	var raw struct {
 		Properties json.RawMessage `json:"properties"`
 	}
@@ -317,7 +334,7 @@ func (h *NoteHandler) putProperties(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	props, err := h.svc.SetProperties(r.Context(), chi.URLParam(r, "id"), *parsed)
+	props, err := h.svc.SetProperties(r.Context(), id, *parsed)
 	if err != nil {
 		var valErr *note.ValidationError
 		if errors.As(err, &valErr) {

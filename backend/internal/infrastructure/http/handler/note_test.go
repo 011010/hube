@@ -895,3 +895,137 @@ func TestNoteBacklinks_SelfReferenceExcluded(t *testing.T) {
 	assert.NotNil(t, backlinks)
 	assert.Empty(t, backlinks, "a note must not appear in its own backlinks")
 }
+
+// preconditionHeader carries the client's last known updated_at on writes.
+const preconditionHeader = "X-Expected-Updated-At"
+
+// mustPutWithVersion sends a PUT with the version precondition header. An
+// empty version omits the header, matching a client that holds no base copy.
+func mustPutWithVersion(t *testing.T, url, body, version string) *http.Response {
+	t.Helper()
+	req, err := http.NewRequest(http.MethodPut, url, strings.NewReader(body))
+	if err != nil {
+		t.Fatalf("new PUT request %s: %v", url, err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if version != "" {
+		req.Header.Set(preconditionHeader, version)
+	}
+	return mustDo(t, req)
+}
+
+// updatedAtOf reads a resource and returns its stored updated_at, the value an
+// offline client would echo back as its base version.
+func updatedAtOf(t *testing.T, url string) string {
+	t.Helper()
+	resp := mustGet(t, url)
+	var body map[string]any
+	mustDecode(t, resp, &body)
+	updatedAt, ok := body["updated_at"].(string)
+	if !ok {
+		t.Fatalf("expected updated_at string in %s, got %#v", url, body["updated_at"])
+	}
+	return updatedAt
+}
+
+func TestNote_UpdateRejectsStaleBaseVersion(t *testing.T) {
+	srv := newTestServer(t)
+	base := srv.URL + "/api/v1/notes"
+
+	resp := mustPost(t, base, `{"title":"Versioned"}`)
+	var created map[string]any
+	mustDecode(t, resp, &created)
+	id := created["id"].(string)
+	noteURL := resourceURL(srv.URL, "notes", id)
+	baseVersion := updatedAtOf(t, noteURL)
+
+	// A replay based on the stored version is accepted.
+	resp = mustPutWithVersion(t, noteURL, `{"title":"First edit"}`, baseVersion)
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	var firstEdit map[string]any
+	mustDecode(t, resp, &firstEdit)
+	newVersion := firstEdit["updated_at"].(string)
+	assert.NotEqual(t, baseVersion, newVersion)
+
+	// The in-memory updated_at from the write response round-trips through
+	// SQLite: using it as the next base version must also be accepted.
+	resp = mustPutWithVersion(t, noteURL, `{"title":"Second edit"}`, newVersion)
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	resp.Body.Close()
+
+	// The original version is now stale: 409 with the current note.
+	resp = mustPutWithVersion(t, noteURL, `{"title":"Lost edit"}`, baseVersion)
+	assert.Equal(t, http.StatusConflict, resp.StatusCode)
+	var conflict map[string]any
+	mustDecode(t, resp, &conflict)
+	assert.Equal(t, "conflict", conflict["error"])
+	current, ok := conflict["current"].(map[string]any)
+	if assert.True(t, ok, "expected current entity in conflict body, got %#v", conflict["current"]) {
+		assert.Equal(t, id, current["id"])
+		assert.Equal(t, "Second edit", current["title"])
+		assert.NotEqual(t, baseVersion, current["updated_at"])
+	}
+}
+
+func TestNote_UpdateWithoutPreconditionStillWorks(t *testing.T) {
+	srv := newTestServer(t)
+	base := srv.URL + "/api/v1/notes"
+
+	resp := mustPost(t, base, `{"title":"No header"}`)
+	var created map[string]any
+	mustDecode(t, resp, &created)
+	id := created["id"].(string)
+
+	resp = mustPut(t, resourceURL(srv.URL, "notes", id), `{"title":"Still allowed"}`)
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	resp.Body.Close()
+}
+
+func TestNote_UpdateMalformedPrecondition(t *testing.T) {
+	srv := newTestServer(t)
+	base := srv.URL + "/api/v1/notes"
+
+	resp := mustPost(t, base, `{"title":"Malformed"}`)
+	var created map[string]any
+	mustDecode(t, resp, &created)
+	id := created["id"].(string)
+
+	resp = mustPutWithVersion(t, resourceURL(srv.URL, "notes", id), `{"title":"Nope"}`, "yesterday")
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	var body map[string]any
+	mustDecode(t, resp, &body)
+	errMsg, _ := body["error"].(string)
+	assert.Contains(t, errMsg, preconditionHeader)
+}
+
+func TestNote_PropertiesRejectsStaleBaseVersion(t *testing.T) {
+	srv := newTestServer(t)
+	base := srv.URL + "/api/v1/notes"
+
+	resp := mustPost(t, base, `{"title":"Versioned props"}`)
+	var created map[string]any
+	mustDecode(t, resp, &created)
+	id := created["id"].(string)
+	propsURL := resourceURL(srv.URL, "notes", id) + "/properties"
+	baseVersion := updatedAtOf(t, resourceURL(srv.URL, "notes", id))
+
+	// SetProperties bumps updated_at, so the base version goes stale.
+	set := mustPutWithVersion(t, propsURL, `{"properties":[{"key":"rating","type":"number","value":1}]}`, baseVersion)
+	assert.Equal(t, http.StatusOK, set.StatusCode)
+	set.Body.Close()
+
+	stale := mustPutWithVersion(t, propsURL, `{"properties":[{"key":"rating","type":"number","value":2}]}`, baseVersion)
+	assert.Equal(t, http.StatusConflict, stale.StatusCode)
+	var conflict map[string]any
+	mustDecode(t, stale, &conflict)
+	assert.Equal(t, "conflict", conflict["error"])
+	current, ok := conflict["current"].(map[string]any)
+	if assert.True(t, ok, "expected current note in conflict body, got %#v", conflict["current"]) {
+		assert.Equal(t, id, current["id"])
+		props, ok := current["properties"].([]any)
+		if assert.True(t, ok) && assert.Len(t, props, 1) {
+			p, _ := props[0].(map[string]any)
+			assert.Equal(t, float64(1), p["value"], "conflict must return the stored properties, not the rejected body")
+		}
+	}
+}

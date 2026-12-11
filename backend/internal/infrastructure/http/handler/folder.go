@@ -49,12 +49,21 @@ func (h *FolderHandler) create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *FolderHandler) update(w http.ResponseWriter, r *http.Request) {
+	id := chi.URLParam(r, "id")
+	existing, err := h.svc.Get(r.Context(), id)
+	if err != nil || existing == nil {
+		writeError(w, http.StatusNotFound, nil)
+		return
+	}
+	if !checkPrecondition(w, r, existing.UpdatedAt, existing) {
+		return
+	}
 	var f folder.Folder
 	if err := json.NewDecoder(r.Body).Decode(&f); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
-	f.ID = chi.URLParam(r, "id")
+	f.ID = id
 	if err := h.svc.Update(r.Context(), &f); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return

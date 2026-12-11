@@ -75,6 +75,9 @@ func (h *ProjectHandler) update(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, nil)
 		return
 	}
+	if !checkPrecondition(w, r, existing.UpdatedAt, existing) {
+		return
+	}
 	if err := json.NewDecoder(r.Body).Decode(existing); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
