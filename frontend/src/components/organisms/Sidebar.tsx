@@ -57,7 +57,9 @@ interface SidebarProps {
 
 export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
-  const { entries, pendingCount } = useOfflineQueue()
+  const { entries, conflicts, pendingCount } = useOfflineQueue()
+  const failedCount = entries.filter(entry => entry.state === 'failed').length
+  const waitingLabel = `${pendingCount} pending, ${conflicts.length} conflicts, ${failedCount} failed`
 
   return (
     <>
@@ -101,11 +103,15 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
+              title={waitingLabel}
               className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-text-secondary transition-colors hover:bg-surface-elevated hover:text-text-primary"
             >
               <CloudUpload size={18} className="shrink-0" />
               <span className="flex-1 text-left">Pending changes</span>
-              <Badge label={String(pendingCount)} variant={pendingCount > 0 ? 'warning' : 'default'} />
+              <Badge
+                label={String(entries.length)}
+                variant={conflicts.length > 0 || failedCount > 0 ? 'danger' : 'warning'}
+              />
             </button>
           </div>
         )}
