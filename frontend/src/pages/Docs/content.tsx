@@ -906,6 +906,105 @@ POST /api/v1/ai/chat
     ],
   },
   {
+    id: 'pwa',
+    title: 'PWA / Offline',
+    subsections: [
+      {
+        blocks: [
+          {
+            body: [
+              'hube installs as a Progressive Web App (PWA) and keeps working without a connection: the shell loads from a service worker cache, previously loaded data is restored from IndexedDB, and writes made offline are queued and replayed when the connection returns.',
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Install',
+        blocks: [
+          {
+            bullets: [
+              'Desktop (Chrome or Edge): open hube over HTTPS (or localhost) and click the install icon in the address bar, or use ⋮ → Install page as app.',
+              'Android (Chrome): ⋮ → Add to Home screen → Install.',
+              'iOS / iPadOS (Safari): Share → Add to Home Screen.',
+              'The desktop (Tauri) build does not register the service worker; it updates with the app itself.',
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Offline reads',
+        blocks: [
+          {
+            body: [
+              'The service worker caches the app shell, so the interface opens even when the API is unreachable. The last successful query results are persisted in IndexedDB for up to 7 days and restored on launch, so notes, tasks, and other lists you already loaded still render offline. The bearer token is never written to that cache.',
+              'An "Offline · changes are saved locally" banner appears while the browser reports no connection.',
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Queued writes',
+        blocks: [
+          {
+            body: [
+              'Creates, updates, and deletes made offline (or that fail with a network error) are appended to a persisted queue instead of being lost. The queue replays in order on startup, when the browser comes back online, and whenever it changes. Repeated edits to the same entity coalesce into one pending entry, and a delete cancels a create that never reached the server.',
+            ],
+          },
+          {
+            bullets: [
+              <>Each replay reuses the entry's <Code>Idempotency-Key</Code>, so a retry after a dropped response cannot duplicate a write.</>,
+              'The queue survives a reload, an app restart, or a crash mid-replay.',
+              'Entries older than 7 days are marked failed instead of being replayed blindly.',
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Pending changes drawer',
+        blocks: [
+          {
+            body: [
+              'When the queue is not empty, the sidebar shows a "Pending changes" button with a count badge (red when something is in conflict or failed). The drawer lists every entry with its method, state (pending, conflict, failed), age, and URL.',
+            ],
+          },
+          {
+            bullets: [
+              'Retry re-keys and re-queues a failed entry.',
+              'Discard removes the entry without touching the server.',
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Conflicts',
+        blocks: [
+          {
+            body: [
+              <>Replayed writes send <Code>X-Expected-Updated-At</Code> with the version they were based on. If the entity changed on the server meanwhile, the API answers <Code>409</Code> with the current copy and the queue entry becomes a conflict instead of overwriting newer data.</>,
+              'A conflict banner appears in the editor with a preview of the server copy and two choices:',
+            ],
+          },
+          {
+            bullets: [
+              <><strong className="text-text-primary">Keep mine</strong> retries your version against the server copy (with a fresh idempotency key) and updates the note once the server accepts it.</>,
+              <><strong className="text-text-primary">Use server</strong> drops your queued write and loads the server copy into the editor.</>,
+            ],
+          },
+        ],
+      },
+      {
+        heading: 'Updates',
+        blocks: [
+          {
+            body: [
+              'The service worker uses prompt registration: after a new deployment the app shows "New version available" with a Reload button. Reload activates the new service worker and loads the new build without a hard refresh.',
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  {
     id: 'api',
     title: 'API Reference',
     subsections: [
@@ -931,6 +1030,24 @@ POST /api/v1/ai/chat
         blocks: [
           {
             table: { headers: ['Method', 'Path', 'Description'], rows: apiSpecialRows },
+          },
+        ],
+      },
+      {
+        heading: 'Retry and version headers',
+        blocks: [
+          {
+            body: [
+              'Both request headers are optional, so the CLI and plain curl keep working unchanged. They are only needed when a mutating request may be retried or must not overwrite a newer version.',
+            ],
+            table: {
+              headers: ['Header', 'Direction', 'Purpose'],
+              rows: [
+                ['Idempotency-Key', 'Request', 'Client-generated key for a mutating request. The first execution stores its status and body; retries with the same key replay them instead of running the handler again.'],
+                ['X-Expected-Updated-At', 'Request', 'Last known updated_at (RFC3339). A mismatched version returns 409 with { error: "conflict", current } instead of overwriting newer data. Ignored for entities without a timestamp.'],
+                ['Idempotent-Replayed', 'Response', 'Set to true when the response was replayed from a stored idempotency key rather than freshly executed.'],
+              ],
+            },
           },
         ],
       },

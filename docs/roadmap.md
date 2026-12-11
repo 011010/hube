@@ -7,20 +7,6 @@ fit in a task title.
 
 ## Pending
 
-### PWA: manifest and service worker
-
-**Status:** todo · **Priority:** medium
-
-`frontend/public` has no `manifest.json`, `index.html` has no manifest or
-theme-color links, and there is no service worker. The responsive layout is
-already done.
-
-Next: add `vite-plugin-pwa` (or a hand-written service worker), icons, an
-offline app shell, and install metadata.
-
-Acceptance: installable on desktop and mobile, the cached shell loads offline,
-and a new build updates without a hard refresh.
-
 ### Push notifications
 
 **Status:** todo · **Priority:** low
@@ -77,6 +63,11 @@ Calendar; recurrence and time zones survive the round trip.
 
 ## Closed recently
 
+- **PWA and offline** — installable shell with an update prompt, a persisted
+  query cache for offline reads, a persisted mutation queue that replays with
+  idempotency keys and version preconditions, and a pending-changes drawer with
+  conflict resolution. Shipped on `feat/pwa-offline` in `8c6cdf5` through
+  `e4f4a3b` (no PR yet); the manual E2E checklist passed.
 - **Legacy Markdown backfill** — notes with empty `blocks` are converted from
   `content` at startup; `content` and `updated_at` stay untouched. Shipped in
   `ac1a106` (`6881251` adds the repository support).

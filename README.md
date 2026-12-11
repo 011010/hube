@@ -99,6 +99,28 @@ The API requires a bearer token on every request (except `GET /health` and CORS 
 - **CLI**: set `HUBE_TOKEN` to the same value — the CLI attaches it to every request automatically.
 - **Frontend**: the web app asks for the token once and stores it in the browser.
 
+## PWA and offline
+
+hube installs as a Progressive Web App and keeps working without a connection.
+
+**Install**
+
+- Desktop (Chrome/Edge): open hube and click the install icon in the address bar, or use ⋮ → Install page as app.
+- Android (Chrome): ⋮ → Add to Home screen → Install.
+- iOS/iPadOS (Safari): Share → Add to Home Screen.
+
+**Offline behavior**
+
+- The service worker caches the app shell, so the UI opens even when the API is down.
+- Last successful data loads are persisted in IndexedDB (up to 7 days) and restored on launch. The bearer token is not stored there.
+- Writes made offline go into a persisted queue and replay, in order, when the connection returns. Each retry reuses its idempotency key, so a dropped response cannot duplicate a write.
+- The sidebar's **Pending changes** drawer lists queued entries; retry failed ones or discard them.
+- After a deploy, an update prompt reloads the app into the new build without a hard refresh.
+
+**Conflict policy**
+
+Queued writes send `X-Expected-Updated-At` with the version they were based on. If the entity changed on the server, the API returns `409` with the current copy and the editor shows a conflict banner: **Keep mine** retries your version against the server copy, **Use server** discards your queued write and loads the server version. Later writes for that entity wait until the conflict is resolved.
+
 ## CLI
 
 Install once:
