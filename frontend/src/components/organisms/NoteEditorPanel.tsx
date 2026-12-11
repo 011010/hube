@@ -164,7 +164,16 @@ export function NoteEditorPanel({
   const useServer = () => {
     if (!conflict) return
     void removeEntry(conflict.id)
-    if (serverCopy) queryClient.setQueryData(['note', note.id], serverCopy)
+    if (!serverCopy) return
+    queryClient.setQueryData(['note', note.id], serverCopy)
+    // The draft only reloads when the note id changes, so adopt the server
+    // copy here too. Otherwise the local text would stay on screen and the
+    // pending autosave would overwrite the copy the user just chose.
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    saveTimer.current = null
+    pending.current = {}
+    setDraft(toDraft(serverCopy as unknown as Note))
+    setDirty(false)
   }
 
   return (
