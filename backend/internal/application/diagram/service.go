@@ -25,7 +25,9 @@ func (s *Service) Get(ctx context.Context, id string) (*diagram.Diagram, error) 
 }
 
 func (s *Service) Create(ctx context.Context, d *diagram.Diagram) error {
-	d.ID = uuid.New().String()
+	if d.ID == "" {
+		d.ID = uuid.New().String()
+	}
 	if d.Nodes == "" {
 		d.Nodes = "[]"
 	}

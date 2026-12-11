@@ -19,7 +19,9 @@ func (r *FolderRepo) FindAll(ctx context.Context) ([]folder.Folder, error) {
 }
 
 func (r *FolderRepo) Create(ctx context.Context, f *folder.Folder) error {
-	f.ID = uuid.NewString()
+	if f.ID == "" {
+		f.ID = uuid.NewString()
+	}
 	now := time.Now()
 	f.CreatedAt = now
 	f.UpdatedAt = now

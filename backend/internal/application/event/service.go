@@ -33,7 +33,9 @@ func (s *Service) Create(ctx context.Context, e *event.Event) error {
 	if err := e.Validate(); err != nil {
 		return err
 	}
-	e.ID = uuid.New().String()
+	if e.ID == "" {
+		e.ID = uuid.New().String()
+	}
 	e.CreatedAt = time.Now()
 	e.UpdatedAt = time.Now()
 	return s.repo.Create(ctx, e)

@@ -49,6 +49,10 @@ func (h *DiagramHandler) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	if err := normalizeClientID(&d.ID); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
 	if err := h.svc.Create(r.Context(), &d); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return

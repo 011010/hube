@@ -49,6 +49,10 @@ func (h *WishlistHandler) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	if err := normalizeClientID(&item.ID); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
 	if err := h.svc.Create(r.Context(), &item); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return

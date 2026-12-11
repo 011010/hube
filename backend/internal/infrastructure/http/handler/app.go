@@ -47,6 +47,10 @@ func (h *AppHandler) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	if err := normalizeClientID(&a.ID); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
 	if err := h.svc.Create(r.Context(), &a); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return

@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/husari/hube/internal/domain/event"
 	"github.com/jmoiron/sqlx"
 )
@@ -34,6 +35,9 @@ func (r *EventRepo) FindByID(ctx context.Context, id string) (*event.Event, erro
 }
 
 func (r *EventRepo) Create(ctx context.Context, e *event.Event) error {
+	if e.ID == "" {
+		e.ID = uuid.NewString()
+	}
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO events (id, title, description, start_at, end_at, all_day, color, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,

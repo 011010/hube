@@ -36,7 +36,9 @@ func (s *Service) Create(ctx context.Context, t *task.Task) error {
 	if err := t.Validate(); err != nil {
 		return err
 	}
-	t.ID = uuid.New().String()
+	if t.ID == "" {
+		t.ID = uuid.New().String()
+	}
 	t.CreatedAt = time.Now()
 	t.UpdatedAt = time.Now()
 	return s.repo.Create(ctx, t)

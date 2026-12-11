@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/husari/hube/internal/domain/diagram"
 	"github.com/jmoiron/sqlx"
 )
@@ -25,6 +26,9 @@ func (r *DiagramRepo) FindByID(ctx context.Context, id string) (*diagram.Diagram
 }
 
 func (r *DiagramRepo) Create(ctx context.Context, d *diagram.Diagram) error {
+	if d.ID == "" {
+		d.ID = uuid.NewString()
+	}
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO diagrams (id, name, nodes, edges, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?)`,

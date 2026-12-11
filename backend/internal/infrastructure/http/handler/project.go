@@ -52,6 +52,10 @@ func (h *ProjectHandler) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	if err := normalizeClientID(&p.ID); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
 	if err := h.svc.Create(r.Context(), &p); err != nil {
 		var valErr *project.ValidationError
 		if errors.As(err, &valErr) {

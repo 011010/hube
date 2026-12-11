@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/husari/hube/internal/domain/dateonly"
 	"github.com/husari/hube/internal/domain/task"
 	"github.com/jmoiron/sqlx"
@@ -47,6 +48,9 @@ func (r *TaskRepo) FindByID(ctx context.Context, id string) (*task.Task, error) 
 }
 
 func (r *TaskRepo) Create(ctx context.Context, t *task.Task) error {
+	if t.ID == "" {
+		t.ID = uuid.NewString()
+	}
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO tasks (id, title, description, priority, status, due_date, project_id, note_id, recurrence, last_recurred_at, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,

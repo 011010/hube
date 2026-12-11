@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 
+	"github.com/google/uuid"
 	"github.com/husari/hube/internal/domain/app"
 	"github.com/jmoiron/sqlx"
 )
@@ -24,6 +25,9 @@ func (r *AppRepo) FindByID(ctx context.Context, id string) (*app.App, error) {
 }
 
 func (r *AppRepo) Create(ctx context.Context, a *app.App) error {
+	if a.ID == "" {
+		a.ID = uuid.NewString()
+	}
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO apps (id, name, description, url, icon, color, sort_order, active)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,

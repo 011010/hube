@@ -65,6 +65,38 @@ func TestTaskRepo_NoteIDRoundTrip(t *testing.T) {
 	}
 }
 
+func TestTaskRepo_CreateKeepsClientID(t *testing.T) {
+	db, err := Open(":memory:")
+	if err != nil {
+		t.Fatalf("open db: %v", err)
+	}
+	defer db.Close()
+
+	repo := NewTaskRepo(db)
+	ctx := context.Background()
+
+	id := uuid.NewString()
+	kept := &task.Task{ID: id, Title: "Client id", Priority: task.PriorityMedium, Status: task.StatusTodo}
+	if err := repo.Create(ctx, kept); err != nil {
+		t.Fatalf("create task with client id: %v", err)
+	}
+	fetched, err := repo.FindByID(ctx, id)
+	if err != nil {
+		t.Fatalf("find task: %v", err)
+	}
+	if fetched.ID != id {
+		t.Fatalf("expected stored id %q, got %q", id, fetched.ID)
+	}
+
+	generated := &task.Task{Title: "Generated id", Priority: task.PriorityMedium, Status: task.StatusTodo}
+	if err := repo.Create(ctx, generated); err != nil {
+		t.Fatalf("create task without id: %v", err)
+	}
+	if generated.ID == "" {
+		t.Fatal("expected an id to be generated when none is given")
+	}
+}
+
 func TestTaskRepo_NoteIDNilByDefault(t *testing.T) {
 	db, err := Open(":memory:")
 	if err != nil {

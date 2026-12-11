@@ -222,6 +222,10 @@ func (h *NoteHandler) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	if err := normalizeClientID(&n.ID); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
 	if err := h.svc.Create(r.Context(), &n); err != nil {
 		var valErr *note.ValidationError
 		if errors.As(err, &valErr) {

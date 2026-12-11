@@ -25,7 +25,9 @@ func (s *Service) Get(ctx context.Context, id string) (*wishlist.Item, error) {
 }
 
 func (s *Service) Create(ctx context.Context, item *wishlist.Item) error {
-	item.ID = uuid.New().String()
+	if item.ID == "" {
+		item.ID = uuid.New().String()
+	}
 	if item.Status == "" {
 		item.Status = wishlist.StatusPending
 	}
