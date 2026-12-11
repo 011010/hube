@@ -23,6 +23,17 @@ import (
 	"github.com/husari/hube/internal/infrastructure/http/middleware"
 )
 
+// allowedHeaders are the request headers a browser may send cross-origin.
+// Every custom header the API reads must be listed here or its preflight
+// fails and the request never reaches the server.
+var allowedHeaders = []string{
+	"Accept",
+	"Authorization",
+	"Content-Type",
+	"Idempotency-Key",
+	"X-Expected-Updated-At",
+}
+
 func NewRouter(
 	taskSvc *apptask.Service,
 	eventSvc *appevent.Service,
@@ -60,7 +71,7 @@ func NewRouter(
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins: allowedOrigins,
 		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
-		AllowedHeaders: []string{"Accept", "Authorization", "Content-Type", "Idempotency-Key"},
+		AllowedHeaders: allowedHeaders,
 	}))
 	// Auth runs after CORS so that 401 responses still carry CORS headers and
 	// browsers can read the status code instead of a CORS error.
