@@ -180,8 +180,11 @@ describe('useOfflineAction', () => {
       request.mockRejectedValue(networkError())
       const { result } = renderHook(() => useOfflineAction(noteAction()))
 
+      // Await the mutation so its IndexedDB enqueue and optimistic result are
+      // settled before asserting; a single macrotask flush is not enough under
+      // CI load and made this test flaky.
       await act(async () => {
-        result.current.mutate({ title: 'offline' })
+        await result.current.mutateAsync({ title: 'offline' })
       })
       await flush()
 
