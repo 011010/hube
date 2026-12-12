@@ -127,7 +127,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
         </div>
       </aside>
 
-      <PendingChangesDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
+      {drawerOpen && <PendingChangesDrawer open onClose={() => setDrawerOpen(false)} />}
     </>
   )
 }

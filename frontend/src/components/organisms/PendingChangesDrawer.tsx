@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { Badge } from '../atoms/Badge'
 import { Button } from '../atoms/Button'
@@ -30,6 +30,7 @@ function formatAge(createdAt: string, now: number): string {
 
 export function PendingChangesDrawer({ open, onClose }: PendingChangesDrawerProps) {
   const { entries } = useOfflineQueue()
+  const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
     if (!open) return
@@ -40,9 +41,13 @@ export function PendingChangesDrawer({ open, onClose }: PendingChangesDrawerProp
     return () => document.removeEventListener('keydown', handler)
   }, [open, onClose])
 
-  if (!open) return null
+  useEffect(() => {
+    if (!open) return
+    const timer = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(timer)
+  }, [open])
 
-  const now = Date.now()
+  if (!open) return null
 
   return (
     <div className="fixed inset-0 z-50">
