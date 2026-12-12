@@ -27,12 +27,21 @@ function formatShortDate(iso: string) {
 export function FinanceWidgets() {
   const { data, isLoading, isError } = useFinanceSummary()
 
+  // An unconfigured integration responds `{ configured: false }` with no
+  // transaction list. The hooks run before the early return below, so guard
+  // here instead of assuming the array always exists.
   const byCategory = useMemo(
-    () => (data ? aggregateExpensesByCategory(data.recent_transactions) : []),
+    () =>
+      Array.isArray(data?.recent_transactions)
+        ? aggregateExpensesByCategory(data.recent_transactions)
+        : [],
     [data],
   )
   const byDay = useMemo(
-    () => (data ? aggregateExpensesByDay(data.recent_transactions) : []),
+    () =>
+      Array.isArray(data?.recent_transactions)
+        ? aggregateExpensesByDay(data.recent_transactions)
+        : [],
     [data],
   )
 
