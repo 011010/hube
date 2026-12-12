@@ -48,7 +48,10 @@ func main() {
 	}
 	apiToken := os.Getenv("HUBE_API_TOKEN")
 	if apiToken == "" {
-		log.Fatal("HUBE_API_TOKEN is required: the API refuses all requests without it. Set it in your environment or .env file. Generate one with: openssl rand -hex 32")
+		// Optional in multi-user deployments: accounts and sessions are
+		// enough. When set, the static token keeps working as an admin
+		// credential for the CLI, curl and single-token self-hosting.
+		log.Println("HUBE_API_TOKEN not set: legacy static admin token disabled, use account login")
 	}
 
 	db, err := sqlite.Open(dbPath)

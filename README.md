@@ -66,7 +66,7 @@ The web container exposes port `80`. The API is internal (only accessible by the
 
 | Variable | Default | Description |
 |---|---|---|
-| `HUBE_API_TOKEN` | — | **Required.** Static admin bearer token (legacy single-token mode). The server refuses to start without it. Generate with `openssl rand -hex 32` |
+| `HUBE_API_TOKEN` | — | Optional static admin bearer token for single-token mode (CLI, curl, existing deployments). When unset, only account sessions authenticate. Generate with `openssl rand -hex 32` |
 | `HUBE_ADMIN_USER` | `admin` | Username of the bootstrap account created on first boot |
 | `HUBE_ADMIN_PASSWORD` | random, logged once | Password of the bootstrap admin; set it to choose your own |
 | `HUBE_ALLOW_REGISTRATION` | unset | Set to `1` to let anyone register an account after the first user exists |
