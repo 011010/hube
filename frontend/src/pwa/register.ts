@@ -4,8 +4,17 @@ export function shouldRegisterServiceWorker(
   return !env.tauri
 }
 
-export function registerPwa(): void {
-  if (shouldRegisterServiceWorker()) {
-    import('virtual:pwa-register').then(({ registerSW }) => registerSW({ immediate: true }))
-  }
+interface PwaRegisterModule {
+  registerSW: (options: { immediate: boolean }) => void
+}
+
+export function registerPwa(
+  load: () => Promise<PwaRegisterModule> = () => import('virtual:pwa-register'),
+): void {
+  if (!shouldRegisterServiceWorker()) return
+  load()
+    .then(({ registerSW }) => registerSW({ immediate: true }))
+    .catch((error) => {
+      console.error('PWA registration failed:', error)
+    })
 }
