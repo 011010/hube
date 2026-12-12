@@ -1,8 +1,13 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { http } from '../services/api'
 import { createCrudHooks } from './createCrudHooks'
+import { useOfflineAction } from '../offline/useOfflineAction'
 import type { Note, Folder, NoteProperty, ClipInput, Backlink } from '../types'
 import type { NoteTitleEntry } from '../utils/linkTitles'
+
+function isRecord(value: unknown): value is { id: string } & Record<string, unknown> {
+  return typeof value === 'object' && value !== null && 'id' in value
+}
 
 export type NoteInput = Partial<Omit<Note, 'id' | 'created_at' | 'updated_at' | 'properties'>>
 export type NoteUpdate = Partial<Omit<Note, 'properties'>>
@@ -95,14 +100,17 @@ export const useUpdateNote = notesCrud.useUpdate
 export const useDeleteNote = notesCrud.useDelete
 
 export function useSetNoteProperties() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: ({ id, properties }: { id: string; properties: NoteProperty[] }) =>
-      http.put<NoteProperty[]>(`/notes/${id}/properties`, { properties }).then(r => r.data),
-    onSuccess: (_data, variables) => {
-      qc.invalidateQueries({ queryKey: ['note', variables.id] })
-      qc.invalidateQueries({ queryKey: ['notes'] })
-    },
+  return useOfflineAction<{ id: string; properties: NoteProperty[] }, NoteProperty[]>({
+    method: 'PUT',
+    url: v => `/notes/${v.id}/properties`,
+    body: v => ({ properties: v.properties }),
+    entityId: v => v.id,
+    entityKeys: v => [['notes'], ['note', v.id]],
+    optimistic: v => v.properties,
+    patchList: (list, _v, entityId, optimistic) =>
+      list.map(item =>
+        isRecord(item) && item.id === entityId ? { ...item, properties: optimistic } : item,
+      ),
   })
 }
 
@@ -156,17 +164,27 @@ export function useFolders() {
 }
 
 export function useCreateFolder() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (data: { name: string; parent_id?: string }) => http.post<Folder>('/folders', data).then(r => r.data),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['folders'] }),
+  return useOfflineAction<{ name: string; parent_id?: string }, Folder>({
+    method: 'POST',
+    url: () => '/folders',
+    body: v => v,
+    entityKeys: () => [['folders']],
+    optimistic: (v, entityId) => ({ ...v, id: entityId }) as Folder,
+    patchList: (list, _v, entityId, optimistic) =>
+      list.some(item => isRecord(item) && item.id === entityId)
+        ? list
+        : [optimistic, ...list],
   })
 }
 
 export function useDeleteFolder() {
-  const qc = useQueryClient()
-  return useMutation({
-    mutationFn: (id: string) => http.delete(`/folders/${id}`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['folders'] }),
+  return useOfflineAction<string, unknown>({
+    method: 'DELETE',
+    url: id => `/folders/${id}`,
+    entityId: id => id,
+    entityKeys: () => [['folders']],
+    optimistic: () => undefined,
+    patchList: (list, _id, entityId) =>
+      list.filter(item => !(isRecord(item) && item.id === entityId)),
   })
 }

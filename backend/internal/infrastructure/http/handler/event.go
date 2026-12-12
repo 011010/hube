@@ -68,6 +68,10 @@ func (h *EventHandler) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	if err := normalizeClientID(&e.ID); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
 	if err := h.svc.Create(r.Context(), &e); err != nil {
 		var valErr *event.ValidationError
 		if errors.As(err, &valErr) {
@@ -85,6 +89,9 @@ func (h *EventHandler) update(w http.ResponseWriter, r *http.Request) {
 	existing, err := h.svc.Get(r.Context(), id)
 	if err != nil || existing == nil {
 		writeError(w, http.StatusNotFound, nil)
+		return
+	}
+	if !checkPrecondition(w, r, existing.UpdatedAt, existing) {
 		return
 	}
 	if err := json.NewDecoder(r.Body).Decode(existing); err != nil {

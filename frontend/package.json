@@ -23,7 +23,9 @@
     "@fontsource-variable/instrument-sans": "^5.2.8",
     "@fontsource-variable/inter": "^5.2.8",
     "@fontsource/jetbrains-mono": "^5.2.8",
-    "@tanstack/react-query": "^5.101.0",
+    "@tanstack/query-async-storage-persister": "^5.108.7",
+    "@tanstack/react-query": "^5.108.7",
+    "@tanstack/react-query-persist-client": "^5.108.7",
     "@tauri-apps/api": "^2",
     "@tiptap/extension-placeholder": "^3.27.3",
     "@tiptap/extension-task-item": "^3.27.3",
@@ -44,6 +46,7 @@
     "react-router-dom": "^7.18.0",
     "react-syntax-highlighter": "^16.1.1",
     "remark-gfm": "^4.0.1",
+    "workbox-window": "^7.4.1",
     "zustand": "^5.0.14"
   },
   "devDependencies": {
@@ -53,16 +56,19 @@
     "@types/node": "^24.12.3",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
+    "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-react": "^6.0.1",
     "eslint": "^10.3.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.2",
+    "fake-indexeddb": "^6.2.9",
     "globals": "^17.6.0",
     "jsdom": "^31.0.1",
     "tailwindcss": "^4.3.1",
     "typescript": "~6.0.2",
     "typescript-eslint": "^8.59.2",
     "vite": "^8.0.12",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^3.0.0"
   }
 }

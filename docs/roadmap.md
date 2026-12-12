@@ -1,25 +1,11 @@
 # hube Roadmap
 
-Status: 2026-12-07. This file is the durable copy of the open work for hube.
+Status: 2026-12-11. This file is the durable copy of the open work for hube.
 The live instance's `todo` and `in_progress` tasks are the source of truth;
 this document adds the technical context and acceptance criteria that do not
 fit in a task title.
 
 ## Pending
-
-### PWA: manifest and service worker
-
-**Status:** todo · **Priority:** medium
-
-`frontend/public` has no `manifest.json`, `index.html` has no manifest or
-theme-color links, and there is no service worker. The responsive layout is
-already done.
-
-Next: add `vite-plugin-pwa` (or a hand-written service worker), icons, an
-offline app shell, and install metadata.
-
-Acceptance: installable on desktop and mobile, the cached shell loads offline,
-and a new build updates without a hard refresh.
 
 ### Push notifications
 
@@ -77,6 +63,17 @@ Calendar; recurrence and time zones survive the round trip.
 
 ## Closed recently
 
+- **PWA and offline** — installable shell with an update prompt, a persisted
+  query cache for offline reads, a persisted mutation queue that replays with
+  idempotency keys and version preconditions, and a pending-changes drawer with
+  conflict resolution. Shipped on `feat/pwa-offline` starting at `8c6cdf5`
+  (no PR yet). Verified live: the service worker serves the shell with
+  the server down, cached notes render offline, offline edits queue with the
+  pending badge, reconnect replays exactly once, a concurrent edit is detected
+  as a conflict and Keep mine resolves it, killing the API does not log the user
+  out, and the update prompt loads the new build. Still unverified (manual only):
+  the browser install prompt UI, killing the app mid-replay, and offline
+  create-then-delete (covered by unit tests).
 - **Legacy Markdown backfill** — notes with empty `blocks` are converted from
   `content` at startup; `content` and `updated_at` stay untouched. Shipped in
   `ac1a106` (`6881251` adds the repository support).

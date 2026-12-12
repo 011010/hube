@@ -54,3 +54,27 @@ func TestApp_CRUD(t *testing.T) {
 	assert.Equal(t, http.StatusNotFound, resp.StatusCode)
 	resp.Body.Close()
 }
+
+func TestApp_UpdateIgnoresVersionPrecondition(t *testing.T) {
+	srv := newTestServer(t)
+	base := srv.URL + "/api/v1/apps"
+
+	resp := mustPost(t, base, `{"name":"No version","url":"https://example.com"}`)
+	var created map[string]any
+	mustDecode(t, resp, &created)
+	id := created["id"].(string)
+	appURL := resourceURL(srv.URL, "apps", id)
+
+	// Apps have no updated_at, so there is no version a client could hold:
+	// whatever the header says, the update is applied.
+	resp = mustPutWithVersion(t, appURL, `{"name":"Renamed"}`, "2026-01-02T03:04:05Z")
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	var updated map[string]any
+	mustDecode(t, resp, &updated)
+	assert.Equal(t, "Renamed", updated["name"])
+
+	resp = mustGet(t, appURL)
+	var fetched map[string]any
+	mustDecode(t, resp, &fetched)
+	assert.Equal(t, "Renamed", fetched["name"])
+}

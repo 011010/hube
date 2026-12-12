@@ -99,6 +99,28 @@ The API requires a bearer token on every request (except `GET /health` and CORS 
 - **CLI**: set `HUBE_TOKEN` to the same value — the CLI attaches it to every request automatically.
 - **Frontend**: the web app asks for the token once and stores it in the browser.
 
+## PWA and offline
+
+hube installs as a Progressive Web App and keeps working without a connection.
+
+**Install**
+
+- Desktop (Chrome/Edge): open hube and click the install icon in the address bar, or use ⋮ → Install page as app.
+- Android (Chrome): ⋮ → Add to Home screen → Install.
+- iOS/iPadOS (Safari): Share → Add to Home Screen.
+
+**Offline behavior**
+
+- The service worker caches the app shell, so the UI opens even when the API is down.
+- Last successful data loads are persisted in IndexedDB (up to 7 days) and restored on launch. The bearer token is not stored there.
+- Writes made offline go into a persisted queue and replay, in order, when the connection returns. Automatic replays reuse the entry's idempotency key, so a dropped response cannot duplicate a write; a manual **Retry** from the drawer mints a fresh key.
+- The sidebar's **Pending changes** drawer lists queued entries; retry failed ones or discard them.
+- After a deploy, an update prompt reloads the app into the new build without a hard refresh.
+
+**Conflict policy**
+
+Queued writes send `X-Expected-Updated-At` with the version they were based on. If the entity changed on the server, the API returns `409` with the current copy and the editor shows a conflict banner: **Keep mine** retries your version against the server copy, **Use server** discards your queued write and loads the server version.
+
 ## CLI
 
 Install once:
@@ -110,7 +132,7 @@ make install-cli
 This runs `go install ./cmd/cli` and places the `cli` binary in your `$GOPATH/bin`. Rename it to `hube` or add an alias:
 
 ```bash
-alias hube='HUBE_URL=http://your-server:8090 cli'
+alias hube='HUBE_URL=http://your-server:8080 cli'
 ```
 
 ### Commands
@@ -125,7 +147,7 @@ hube transactions            # finance summary + recent transactions
 `HUBE_URL` defaults to `http://localhost:8080`. Point it at your Pi or VPS:
 
 ```bash
-HUBE_URL=http://tu-pi:8090 hube tasks --status todo
+HUBE_URL=http://tu-pi:8080 hube tasks --status todo
 ```
 
 ## API reference

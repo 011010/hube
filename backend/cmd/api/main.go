@@ -26,6 +26,7 @@ import (
 	appwishlist "github.com/husari/hube/internal/application/wishlist"
 	"github.com/husari/hube/internal/infrastructure/external"
 	hubehttp "github.com/husari/hube/internal/infrastructure/http"
+	"github.com/husari/hube/internal/infrastructure/http/middleware"
 	"github.com/husari/hube/internal/infrastructure/sqlite"
 )
 
@@ -139,6 +140,13 @@ func main() {
 	backupSvc := backup.NewService(db, dbPath, os.Getenv("BACKUP_DIR"), 7)
 	go backupSvc.Run(ctx)
 
+	// Before serving, release reservations no live request can own: a previous
+	// process may have died between reserving a key and storing its response.
+	if err := middleware.ClearInFlightIdempotencyKeys(ctx, db); err != nil {
+		log.Printf("idempotency: clear in-flight reservations: %v", err)
+	}
+	go middleware.RunIdempotencyPurge(ctx, db)
+
 	exportSvc := backup.NewExportService(
 		sqlite.NewNoteRepo(db),
 		sqlite.NewTaskRepo(db),
@@ -154,7 +162,7 @@ func main() {
 		origins = append(origins, "https://"+domain, "http://"+domain)
 	}
 
-	router := hubehttp.NewRouter(taskSvc, eventSvc, appSvc, noteSvc, folderSvc, projectSvc, settingSvc, wishlistSvc, diagramSvc, ragSvc, clipSvc, emailSvc, moneyMonkey, payPinga, claudeClient, openaiClient, hubExecutor, backupSvc, exportSvc, origins, apiToken)
+	router := hubehttp.NewRouter(taskSvc, eventSvc, appSvc, noteSvc, folderSvc, projectSvc, settingSvc, wishlistSvc, diagramSvc, ragSvc, clipSvc, emailSvc, moneyMonkey, payPinga, claudeClient, openaiClient, hubExecutor, backupSvc, exportSvc, origins, apiToken, middleware.Idempotency(db))
 
 	addr := fmt.Sprintf(":%s", port)
 	log.Printf("hube API running on %s", addr)

@@ -1,10 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { Trash2, X } from 'lucide-react'
 import { BacklinksPanel } from '../molecules/BacklinksPanel'
 import { PropertiesPanel } from '../molecules/PropertiesPanel'
 import { BlockEditor } from './BlockEditor'
 import { IconButton } from '../atoms/IconButton'
+import { ConflictBanner } from '../molecules/ConflictBanner'
 import { textToBlocks } from '../../utils/blocks'
+import { removeEntry, rekeyEntry } from '../../offline/queue'
+import { useOfflineQueue } from '../../hooks/useOfflineQueue'
 import type { Folder, Note, NoteProperty, NoteStatus } from '../../types'
 import { useNoteTitles, type NoteInput } from '../../hooks/useNotes'
 
@@ -65,6 +69,12 @@ export function NoteEditorPanel({
   // through untouched: the suggestion extension is enabled by the mere
   // presence of the prop, so it starts working once titles arrive.
   const { data: titles } = useNoteTitles()
+  const queryClient = useQueryClient()
+  const { conflicts } = useOfflineQueue()
+  // The queue keeps at most one conflicting entry per entity, so the open
+  // note's conflict is unambiguous.
+  const conflict = conflicts.find(entry => entry.entityId === note.id)
+  const serverCopy = conflict?.conflict as { updated_at?: string; [key: string]: unknown } | undefined
   const loadedNoteId = useRef(note.id)
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pending = useRef<NoteSavePayload>({})
@@ -140,6 +150,29 @@ export function NoteEditorPanel({
     }, AUTOSAVE_DELAY_MS)
   }
 
+  // "Keep mine" retries the queued write against the server copy the conflict
+  // reported; "Use server" drops the local write and adopts that copy.
+  const keepMine = () => {
+    if (!conflict) return
+    // A fresh id is a fresh idempotency key: the old one already stored the 409.
+    void rekeyEntry(conflict.id, { baseUpdatedAt: serverCopy?.updated_at })
+  }
+
+  const useServer = () => {
+    if (!conflict) return
+    void removeEntry(conflict.id)
+    if (!serverCopy) return
+    queryClient.setQueryData(['note', note.id], serverCopy)
+    // The draft only reloads when the note id changes, so adopt the server
+    // copy here too. Otherwise the local text would stay on screen and the
+    // pending autosave would overwrite the copy the user just chose.
+    if (saveTimer.current) clearTimeout(saveTimer.current)
+    saveTimer.current = null
+    pending.current = {}
+    setDraft(toDraft(serverCopy as unknown as Note))
+    setDirty(false)
+  }
+
   return (
     <section
       aria-label="Note editor"
@@ -189,6 +222,17 @@ export function NoteEditorPanel({
           onClick={onClose}
         />
       </div>
+
+      {conflict && (
+        <div className="shrink-0 pt-3">
+          <ConflictBanner
+            entry={conflict}
+            serverCopy={serverCopy}
+            onKeepMine={keepMine}
+            onUseServer={useServer}
+          />
+        </div>
+      )}
 
       <div className="flex-1 min-h-0 flex flex-col pt-3 gap-3">
         <div className="shrink-0">

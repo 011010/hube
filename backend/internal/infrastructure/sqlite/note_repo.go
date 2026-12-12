@@ -443,7 +443,9 @@ func (r *NoteRepo) Search(ctx context.Context, query string) ([]note.Note, error
 }
 
 func (r *NoteRepo) Create(ctx context.Context, n *note.Note) error {
-	n.ID = uuid.NewString()
+	if n.ID == "" {
+		n.ID = uuid.NewString()
+	}
 	if n.Blocks != "" {
 		content, err := blocksToText(n.Blocks)
 		if err != nil {

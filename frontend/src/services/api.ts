@@ -15,6 +15,8 @@ http.interceptors.request.use(config => {
 // A 401 means the stored token is missing or no longer valid: drop it and
 // bounce back to the auth gate with a single page reload. The module-level
 // flag (plus the hadToken check) guarantees we never reload in a loop.
+// Only a real 401 response clears the token: a network error carries no
+// response, so it leaves localStorage untouched and can be retried later.
 let reloadingForUnauthorized = false
 
 http.interceptors.response.use(

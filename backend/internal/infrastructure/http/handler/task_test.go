@@ -2,10 +2,12 @@ package handler
 
 import (
 	"bytes"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
 
+	"github.com/google/uuid"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -200,6 +202,34 @@ func TestTask_CreateRejectsMalformedDueDate(t *testing.T) {
 	resp.Body.Close()
 }
 
+func TestTask_CreateAcceptsClientGeneratedID(t *testing.T) {
+	srv := newTestServer(t)
+	id := uuid.NewString()
+
+	// A client creating a task offline picks the id itself so the queued
+	// create stays deterministic when it is replayed.
+	resp := mustPost(t, srv.URL+"/api/v1/tasks", fmt.Sprintf(`{"id":%q,"title":"offline note"}`, id))
+	assert.Equal(t, http.StatusCreated, resp.StatusCode)
+	var created map[string]any
+	mustDecode(t, resp, &created)
+	assert.Equal(t, id, created["id"])
+
+	// The chosen id is what was persisted, not just echoed back.
+	resp = mustGet(t, resourceURL(srv.URL, "tasks", id))
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	var fetched map[string]any
+	mustDecode(t, resp, &fetched)
+	assert.Equal(t, id, fetched["id"])
+}
+
+func TestTask_CreateRejectsMalformedID(t *testing.T) {
+	srv := newTestServer(t)
+
+	resp := mustPost(t, srv.URL+"/api/v1/tasks", `{"id":"not-a-uuid","title":"x"}`)
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	resp.Body.Close()
+}
+
 func TestTask_CreateCoercesStatusToTodo(t *testing.T) {
 	srv := newTestServer(t)
 
@@ -210,4 +240,47 @@ func TestTask_CreateCoercesStatusToTodo(t *testing.T) {
 	var created map[string]any
 	mustDecode(t, resp, &created)
 	assert.Equal(t, "todo", created["status"])
+}
+
+func TestTask_UpdateRejectsStaleBaseVersion(t *testing.T) {
+	srv := newTestServer(t)
+	base := srv.URL + "/api/v1/tasks"
+
+	resp := mustPost(t, base, `{"title":"Versioned task"}`)
+	var created map[string]any
+	mustDecode(t, resp, &created)
+	id := created["id"].(string)
+	taskURL := resourceURL(srv.URL, "tasks", id)
+	baseVersion := updatedAtOf(t, taskURL)
+
+	// A replay based on the stored version is accepted.
+	resp = mustPutWithVersion(t, taskURL, `{"status":"done"}`, baseVersion)
+	assert.Equal(t, http.StatusOK, resp.StatusCode)
+	resp.Body.Close()
+
+	// The same base version is stale after that write: 409 with the task.
+	resp = mustPutWithVersion(t, taskURL, `{"status":"todo"}`, baseVersion)
+	assert.Equal(t, http.StatusConflict, resp.StatusCode)
+	var conflict map[string]any
+	mustDecode(t, resp, &conflict)
+	assert.Equal(t, "conflict", conflict["error"])
+	current, ok := conflict["current"].(map[string]any)
+	if assert.True(t, ok, "expected current entity in conflict body, got %#v", conflict["current"]) {
+		assert.Equal(t, id, current["id"])
+		assert.Equal(t, "done", current["status"])
+	}
+}
+
+func TestTask_UpdateMalformedPrecondition(t *testing.T) {
+	srv := newTestServer(t)
+	base := srv.URL + "/api/v1/tasks"
+
+	resp := mustPost(t, base, `{"title":"Malformed"}`)
+	var created map[string]any
+	mustDecode(t, resp, &created)
+	id := created["id"].(string)
+
+	resp = mustPutWithVersion(t, resourceURL(srv.URL, "tasks", id), `{"status":"done"}`, "yesterday")
+	assert.Equal(t, http.StatusBadRequest, resp.StatusCode)
+	resp.Body.Close()
 }

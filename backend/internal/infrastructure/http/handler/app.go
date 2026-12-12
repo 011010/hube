@@ -3,6 +3,7 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"time"
 
 	"github.com/go-chi/chi/v5"
 	appapp "github.com/husari/hube/internal/application/app"
@@ -47,6 +48,10 @@ func (h *AppHandler) create(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
+	if err := normalizeClientID(&a.ID); err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
 	if err := h.svc.Create(r.Context(), &a); err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
@@ -59,6 +64,11 @@ func (h *AppHandler) update(w http.ResponseWriter, r *http.Request) {
 	existing, err := h.svc.Get(r.Context(), id)
 	if err != nil || existing == nil {
 		writeError(w, http.StatusNotFound, nil)
+		return
+	}
+	// Apps carry no updated_at, so there is no stored version to compare:
+	// checkPrecondition ignores the header for them.
+	if !checkPrecondition(w, r, time.Time{}, existing) {
 		return
 	}
 	if err := json.NewDecoder(r.Body).Decode(existing); err != nil {

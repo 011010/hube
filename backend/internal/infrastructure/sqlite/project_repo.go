@@ -58,7 +58,9 @@ func canonicalizeProjectDates(projects []project.Project) {
 }
 
 func (r *ProjectRepo) Create(ctx context.Context, p *project.Project) error {
-	p.ID = uuid.NewString()
+	if p.ID == "" {
+		p.ID = uuid.NewString()
+	}
 	now := time.Now()
 	p.CreatedAt = now
 	p.UpdatedAt = now

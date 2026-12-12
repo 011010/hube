@@ -22,6 +22,7 @@ const SECTIONS: NavSection[] = [
   { id: 'finance',   label: 'Finance' },
   { id: 'cards',     label: 'Card Tracker' },
   { id: 'ai',        label: 'AI Agent' },
+  { id: 'pwa',       label: 'PWA / Offline' },
   { id: 'api',       label: 'API Reference' },
   { id: 'config',    label: 'Configuration' },
   { id: 'running',   label: 'Running' },

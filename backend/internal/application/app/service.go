@@ -24,7 +24,9 @@ func (s *Service) Get(ctx context.Context, id string) (*app.App, error) {
 }
 
 func (s *Service) Create(ctx context.Context, a *app.App) error {
-	a.ID = uuid.New().String()
+	if a.ID == "" {
+		a.ID = uuid.New().String()
+	}
 	a.Active = true
 	return s.repo.Create(ctx, a)
 }

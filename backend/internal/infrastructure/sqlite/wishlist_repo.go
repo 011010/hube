@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/husari/hube/internal/domain/wishlist"
 	"github.com/jmoiron/sqlx"
 )
@@ -25,6 +26,9 @@ func (r *WishlistRepo) FindByID(ctx context.Context, id string) (*wishlist.Item,
 }
 
 func (r *WishlistRepo) Create(ctx context.Context, item *wishlist.Item) error {
+	if item.ID == "" {
+		item.ID = uuid.NewString()
+	}
 	_, err := r.db.ExecContext(ctx, `
 		INSERT INTO wishlist_items
 			(id, name, description, url, store, target_price, current_price, currency, priority, status, notes, created_at, updated_at)

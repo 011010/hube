@@ -1,11 +1,14 @@
 import { createContext, useContext, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { http, TOKEN_KEY } from '../services/api'
+import { idbStorage } from '../offline/storage'
+import { PERSIST_KEY } from '../offline/queryPersist'
 
 interface AuthContextValue {
   token: string | null
   isAuthenticated: boolean
   login: (token: string) => Promise<boolean>
-  logout: () => void
+  logout: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -18,6 +21,7 @@ export function useAuth() {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient()
   const [token, setToken] = useState<string | null>(() => localStorage.getItem(TOKEN_KEY))
 
   // Validate the candidate token against a protected endpoint; only persist
@@ -35,9 +39,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  function logout() {
+  // Drop every cached API response on the way out: the in-memory cache and the
+  // IndexedDB copy restored at startup. Otherwise the next user on the device
+  // would see the previous session's data before anything refetches.
+  async function logout() {
     localStorage.removeItem(TOKEN_KEY)
     setToken(null)
+    queryClient.clear()
+    await idbStorage.removeItem(PERSIST_KEY)
   }
 
   return (

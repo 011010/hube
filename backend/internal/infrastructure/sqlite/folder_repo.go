@@ -18,8 +18,18 @@ func (r *FolderRepo) FindAll(ctx context.Context) ([]folder.Folder, error) {
 	return folders, r.db.SelectContext(ctx, &folders, `SELECT id,name,parent_id,created_at,updated_at FROM folders ORDER BY name`)
 }
 
+func (r *FolderRepo) FindByID(ctx context.Context, id string) (*folder.Folder, error) {
+	var f folder.Folder
+	if err := r.db.GetContext(ctx, &f, `SELECT id,name,parent_id,created_at,updated_at FROM folders WHERE id=?`, id); err != nil {
+		return nil, err
+	}
+	return &f, nil
+}
+
 func (r *FolderRepo) Create(ctx context.Context, f *folder.Folder) error {
-	f.ID = uuid.NewString()
+	if f.ID == "" {
+		f.ID = uuid.NewString()
+	}
 	now := time.Now()
 	f.CreatedAt = now
 	f.UpdatedAt = now
