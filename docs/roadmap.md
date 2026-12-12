@@ -1,6 +1,6 @@
 # hube Roadmap
 
-Status: 2026-12-07. This file is the durable copy of the open work for hube.
+Status: 2026-12-11. This file is the durable copy of the open work for hube.
 The live instance's `todo` and `in_progress` tasks are the source of truth;
 this document adds the technical context and acceptance criteria that do not
 fit in a task title.
@@ -66,8 +66,8 @@ Calendar; recurrence and time zones survive the round trip.
 - **PWA and offline** — installable shell with an update prompt, a persisted
   query cache for offline reads, a persisted mutation queue that replays with
   idempotency keys and version preconditions, and a pending-changes drawer with
-  conflict resolution. Shipped on `feat/pwa-offline` in `8c6cdf5` through
-  `e4f4a3b` (no PR yet). Verified live: the service worker serves the shell with
+  conflict resolution. Shipped on `feat/pwa-offline` starting at `8c6cdf5`
+  (no PR yet). Verified live: the service worker serves the shell with
   the server down, cached notes render offline, offline edits queue with the
   pending badge, reconnect replays exactly once, a concurrent edit is detected
   as a conflict and Keep mine resolves it, killing the API does not log the user

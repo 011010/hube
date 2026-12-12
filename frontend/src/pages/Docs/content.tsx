@@ -952,7 +952,7 @@ POST /api/v1/ai/chat
           },
           {
             bullets: [
-              <>Each replay reuses the entry's <Code>Idempotency-Key</Code>, so a retry after a dropped response cannot duplicate a write.</>,
+              <>Each replay reuses the entry's <Code>Idempotency-Key</Code>, so a retry after a dropped response cannot duplicate a write. A manual Retry from the drawer mints a fresh key.</>,
               'The queue survives a reload, an app restart, or a crash mid-replay.',
               'Entries older than 7 days are marked failed instead of being replayed blindly.',
             ],
@@ -1043,8 +1043,8 @@ POST /api/v1/ai/chat
             table: {
               headers: ['Header', 'Direction', 'Purpose'],
               rows: [
-                ['Idempotency-Key', 'Request', 'Client-generated key for a mutating request. The first execution stores its status and body; retries with the same key replay them instead of running the handler again.'],
-                ['X-Expected-Updated-At', 'Request', 'Last known updated_at (RFC3339). A mismatched version returns 409 with { error: "conflict", current } instead of overwriting newer data. Ignored for entities without a timestamp.'],
+                ['Idempotency-Key', 'Request', 'Client-generated key for a mutating request. The first execution stores its status and body; retries with the same key replay them instead of running the handler again. A key still in flight returns 409 { error: "in progress" }.'],
+                ['X-Expected-Updated-At', 'Request', 'Last known updated_at (RFC3339). A malformed value returns 400. A mismatched version returns 409 with { error: "conflict", current } instead of overwriting newer data. Ignored for entities without a timestamp.'],
                 ['Idempotent-Replayed', 'Response', 'Set to true when the response was replayed from a stored idempotency key rather than freshly executed.'],
               ],
             },

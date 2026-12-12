@@ -1,20 +1,25 @@
 # PWA Offline: Deferred Review Minors
 
 Date: 2026-12-11
-Status: Deferred. None of these blocked the merge of `feat/pwa-offline` per the
-final whole-branch review, but several are cheap and worth taking first.
+Status: Partially addressed. The three items from the final review's triage
+were fixed on `feat/pwa-offline`, along with the drawer clock; the rest remain
+deferred.
 
-The final review's triage suggested taking these three first if effort is
-available: `VITE_APP_VERSION` injection, the unhandled dynamic-import rejection
-in `registerPwa`, and exposing `Idempotent-Replayed` through CORS.
+## Fixed after the review
 
-## Highest value first
+- `VITE_APP_VERSION` is injected at build time, so the persisted-cache buster
+  changes on every build.
+- `registerPwa` catches a failed dynamic import instead of leaving an unhandled
+  rejection.
+- `Idempotent-Replayed` is in the CORS `ExposedHeaders`, so cross-origin clients
+  can read the replay marker.
+- The pending-changes drawer refreshes its age labels every minute instead of
+  reading `Date.now()` during render (also clears the React purity lint).
+
+## Remaining, highest value first
 
 | Item | Where | Why | Effort |
 |---|---|---|---|
-| `VITE_APP_VERSION` is never injected, so the persisted-cache buster is always `'dev'` | `frontend/src/pwa/version.ts` | A new deploy restores up to 7-day-old dehydrated state | S |
-| Unhandled rejection when the `virtual:pwa-register` import fails | `frontend/src/pwa/register.ts` | A failed chunk load becomes an unhandled promise rejection | S |
-| `Idempotent-Replayed` is not in CORS `ExposedHeaders` | `backend/internal/infrastructure/http/server.go` | Cross-origin clients cannot read the replay marker | S |
 | Logout clears the query cache but not the mutation queue | `frontend/src/contexts/AuthContext.tsx` | Queued note bodies would replay under the next token | S/M |
 | Optimistic item cache is replaced, not merged, for partial updates | `frontend/src/offline/useOfflineAction.ts` (`seedCaches`) | A kanban move caches `{id, status}` and clobbers the project detail page | S |
 | Cross-tab enqueue is not serialized without `navigator.locks` | `frontend/src/offline/queue.ts` | Two tabs can drop an entry in the read-modify-write | M |
@@ -46,7 +51,7 @@ in `registerPwa`, and exposing `Idempotent-Replayed` through CORS.
 
 - `entityId` is optional for PUT/DELETE and silently generated when missing; a POST server error invalidates `['note','']`.
 - `useSetNoteProperties` has no `itemKey`; the idempotency id lives in `mutationFn` (a future mutation retry would mint a new key); `isEntityList([])` is true.
-- Conflict/server payloads are cast from `unknown` without validation; persistence promises are voided without a catch; the drawer clock never ticks; `preview(null)` renders "Server version: null".
+- Conflict/server payloads are cast from `unknown` without validation; persistence promises are voided without a catch; `preview(null)` renders "Server version: null".
 - The conflict banner says "note" for every entity type; "Use server" does not refresh the list cache; "Keep mine" can set `baseUpdatedAt` to `undefined` for apps.
 - `formatAge` renders `NaNd ago`; an empty-string base sends an empty version header (400).
 - The drawer's escape/overlay scaffold duplicates `Modal`'s; `removeEntry` runs before the missing-serverCopy return.

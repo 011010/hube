@@ -1,7 +1,7 @@
 # PWA Offline Design
 
 Date: 2026-12-11
-Status: Proposed
+Status: Implemented on `feat/pwa-offline`
 
 ## Overview
 

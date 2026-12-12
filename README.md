@@ -113,7 +113,7 @@ hube installs as a Progressive Web App and keeps working without a connection.
 
 - The service worker caches the app shell, so the UI opens even when the API is down.
 - Last successful data loads are persisted in IndexedDB (up to 7 days) and restored on launch. The bearer token is not stored there.
-- Writes made offline go into a persisted queue and replay, in order, when the connection returns. Each retry reuses its idempotency key, so a dropped response cannot duplicate a write.
+- Writes made offline go into a persisted queue and replay, in order, when the connection returns. Automatic replays reuse the entry's idempotency key, so a dropped response cannot duplicate a write; a manual **Retry** from the drawer mints a fresh key.
 - The sidebar's **Pending changes** drawer lists queued entries; retry failed ones or discard them.
 - After a deploy, an update prompt reloads the app into the new build without a hard refresh.
 
@@ -132,7 +132,7 @@ make install-cli
 This runs `go install ./cmd/cli` and places the `cli` binary in your `$GOPATH/bin`. Rename it to `hube` or add an alias:
 
 ```bash
-alias hube='HUBE_URL=http://your-server:8090 cli'
+alias hube='HUBE_URL=http://your-server:8080 cli'
 ```
 
 ### Commands
@@ -147,7 +147,7 @@ hube transactions            # finance summary + recent transactions
 `HUBE_URL` defaults to `http://localhost:8080`. Point it at your Pi or VPS:
 
 ```bash
-HUBE_URL=http://tu-pi:8090 hube tasks --status todo
+HUBE_URL=http://tu-pi:8080 hube tasks --status todo
 ```
 
 ## API reference
