@@ -16,3 +16,11 @@ func TestCORSAllowsCustomRequestHeaders(t *testing.T) {
 		}
 	}
 }
+
+// TestCORSExposesReplayMarker pins the replay marker as readable by
+// cross-origin clients; otherwise a replayed write looks like a fresh one.
+func TestCORSExposesReplayMarker(t *testing.T) {
+	if !slices.Contains(exposedHeaders, "Idempotent-Replayed") {
+		t.Errorf("CORS ExposedHeaders is missing %q", "Idempotent-Replayed")
+	}
+}

@@ -34,6 +34,10 @@ var allowedHeaders = []string{
 	"X-Expected-Updated-At",
 }
 
+// exposedHeaders are the response headers a browser may read cross-origin.
+// Without them a successful replay hides its marker behind the CORS boundary.
+var exposedHeaders = []string{"Idempotent-Replayed"}
+
 func NewRouter(
 	taskSvc *apptask.Service,
 	eventSvc *appevent.Service,
@@ -72,6 +76,7 @@ func NewRouter(
 		AllowedOrigins: allowedOrigins,
 		AllowedMethods: []string{"GET", "POST", "PUT", "DELETE", "OPTIONS"},
 		AllowedHeaders: allowedHeaders,
+		ExposedHeaders: exposedHeaders,
 	}))
 	// Auth runs after CORS so that 401 responses still carry CORS headers and
 	// browsers can read the status code instead of a CORS error.
