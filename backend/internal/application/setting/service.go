@@ -47,3 +47,13 @@ func (s *Service) Set(ctx context.Context, key, value string) error {
 func (s *Service) Seed(ctx context.Context, key, value string) error {
 	return s.repo.Seed(ctx, key, value)
 }
+
+// GetUserAll returns the caller's preferences.
+func (s *Service) GetUserAll(ctx context.Context, userID string) (map[string]string, error) {
+	return s.repo.GetUserAll(ctx, userID)
+}
+
+// SetUser writes one of the caller's preferences.
+func (s *Service) SetUser(ctx context.Context, userID, key, value string) error {
+	return s.repo.SetUser(ctx, userID, key, value)
+}

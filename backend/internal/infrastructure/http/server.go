@@ -61,6 +61,7 @@ func NewRouter(
 	backupSvc *backup.Service,
 	exportSvc *backup.ExportService,
 	userSvc *appuser.Service,
+	legacyUserID string,
 	allowedOrigins []string,
 	apiToken string,
 	idem func(http.Handler) http.Handler,
@@ -83,7 +84,7 @@ func NewRouter(
 	}))
 	// Auth runs after CORS so that 401 responses still carry CORS headers and
 	// browsers can read the status code instead of a CORS error.
-	r.Use(middleware.Auth(apiToken, func(ctx context.Context, token string) (string, bool, bool) {
+	r.Use(middleware.Auth(apiToken, legacyUserID, func(ctx context.Context, token string) (string, bool, bool) {
 		u, err := userSvc.Authenticate(ctx, token)
 		if err != nil {
 			return "", false, false

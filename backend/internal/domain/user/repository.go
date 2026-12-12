@@ -11,6 +11,9 @@ type Repository interface {
 	CountAdmins(ctx context.Context) (int, error)
 	Create(ctx context.Context, u *User) error
 	Update(ctx context.Context, u *User) error
+	// DeleteOwnedData removes everything a user owns across the owned tables.
+	// Ownership columns have no foreign key, so deletion must be explicit.
+	DeleteOwnedData(ctx context.Context, userID string) error
 	Delete(ctx context.Context, id string) error
 }
 

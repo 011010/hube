@@ -22,6 +22,7 @@ func (e *ValidationError) Error() string {
 
 type Event struct {
 	ID          string    `db:"id"          json:"id"`
+	UserID      *string   `db:"user_id"     json:"-"`
 	Title       string    `db:"title"        json:"title"`
 	Description string    `db:"description"  json:"description"`
 	StartAt     time.Time `db:"start_at"     json:"start_at"`

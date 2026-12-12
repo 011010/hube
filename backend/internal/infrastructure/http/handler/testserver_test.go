@@ -99,7 +99,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 			next.ServeHTTP(w, req)
 		})
 	})
-	r.Use(middleware.Auth(testToken, func(ctx context.Context, token string) (string, bool, bool) {
+	r.Use(middleware.Auth(testToken, "", func(ctx context.Context, token string) (string, bool, bool) {
 		u, err := userSvc.Authenticate(ctx, token)
 		if err != nil {
 			return "", false, false
@@ -216,4 +216,5 @@ func mustPostRaw(t *testing.T, url string, body []byte) *http.Response {
 func resourceURL(base, resource, id string) string {
 	return fmt.Sprintf("%s/api/v1/%s/%s", base, resource, id)
 }
+
 

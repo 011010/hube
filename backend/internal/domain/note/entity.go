@@ -23,6 +23,7 @@ func (e *ValidationError) Error() string {
 
 type Note struct {
 	ID         string     `json:"id" db:"id"`
+	UserID     *string    `json:"-" db:"user_id"`
 	Title      string     `json:"title" db:"title"`
 	Content    string     `json:"content" db:"content"`
 	Blocks     string     `json:"blocks" db:"blocks"`

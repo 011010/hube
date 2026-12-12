@@ -13,8 +13,8 @@ import (
 const bearerPrefix = "Bearer "
 
 // LegacyUserID is the synthetic identity of a request authenticated with the
-// legacy HUBE_API_TOKEN. It is deliberately not a users row: the token is an
-// admin credential for single-token self-hosting, not an account.
+// legacy HUBE_API_TOKEN when no admin account exists yet. Normally the token
+// stands for the bootstrap admin instead (see Auth).
 const LegacyUserID = "legacy-token-admin"
 
 type identityKey struct{}
@@ -53,9 +53,13 @@ var publicPaths = map[string]bool{
 //
 // A token is accepted when it is a live session (resolved through sessions)
 // or when it matches the legacy static token in constant time. The legacy
-// token acts as an admin, which keeps the CLI and single-token deployments
-// working unchanged.
-func Auth(legacyToken string, sessions SessionResolver) func(http.Handler) http.Handler {
+// token acts as an admin: legacyUserID is the bootstrap admin it stands for
+// (falling back to LegacyUserID when no account exists yet), which keeps the
+// CLI and single-token deployments seeing the same data as before accounts.
+func Auth(legacyToken, legacyUserID string, sessions SessionResolver) func(http.Handler) http.Handler {
+	if legacyUserID == "" {
+		legacyUserID = LegacyUserID
+	}
 	expected := []byte(legacyToken)
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -77,7 +81,7 @@ func Auth(legacyToken string, sessions SessionResolver) func(http.Handler) http.
 				}
 			}
 			if identity == nil && legacyToken != "" && subtle.ConstantTimeCompare([]byte(got), expected) == 1 {
-				identity = &Identity{UserID: LegacyUserID, IsAdmin: true, Legacy: true, Token: got}
+				identity = &Identity{UserID: legacyUserID, IsAdmin: true, Legacy: true, Token: got}
 			}
 			if identity == nil {
 				unauthorized(w)

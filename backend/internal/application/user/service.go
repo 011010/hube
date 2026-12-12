@@ -202,6 +202,9 @@ func (s *Service) DeleteAsAdmin(ctx context.Context, id, callerID string) error 
 			return ErrLastAdmin
 		}
 	}
+	if err := s.users.DeleteOwnedData(ctx, id); err != nil {
+		return err
+	}
 	return s.users.Delete(ctx, id)
 }
 

@@ -1,4 +1,4 @@
-package middleware
+﻿package middleware
 
 import (
 	"context"
@@ -30,7 +30,7 @@ func TestAuth(t *testing.T) {
 	sessions := fakeSessions(map[string]Identity{
 		"hube_session": {UserID: "user-1", IsAdmin: false},
 	})
-	handler := Auth(legacy, sessions)(okHandler())
+	handler := Auth(legacy, "", sessions)(okHandler())
 
 	tests := []struct {
 		name       string
@@ -71,7 +71,7 @@ func TestAuth_AttachesIdentity(t *testing.T) {
 		"hube_admin":  {UserID: "user-2", IsAdmin: true},
 	})
 	var got *Identity
-	handler := Auth("legacy", sessions)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+	handler := Auth("legacy", "", sessions)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
 		got = FromContext(r.Context())
 	}))
 
@@ -94,7 +94,7 @@ func TestAuth_AttachesIdentity(t *testing.T) {
 }
 
 func TestAuth_UnauthorizedBody(t *testing.T) {
-	handler := Auth("secret-token", nil)(okHandler())
+	handler := Auth("secret-token", "", nil)(okHandler())
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/tasks", nil)
 	rec := httptest.NewRecorder()
@@ -106,3 +106,4 @@ func TestAuth_UnauthorizedBody(t *testing.T) {
 	assert.NoError(t, json.NewDecoder(rec.Body).Decode(&body))
 	assert.Equal(t, "unauthorized", body["error"])
 }
+

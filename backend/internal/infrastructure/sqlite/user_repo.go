@@ -90,6 +90,51 @@ func (r *UserRepo) Update(ctx context.Context, u *user.User) error {
 	return nil
 }
 
+// AdoptOrphanedData assigns rows with no owner (created before accounts
+// existed, or by system components) to userID. It runs once at boot, after the
+// bootstrap admin exists, so an upgraded single-user database keeps all of its
+// data visible to the legacy token and the admin.
+func (r *UserRepo) AdoptOrphanedData(ctx context.Context, userID string) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, table := range []string{
+		"diagrams", "wishlist_items", "projects", "folders", "notes",
+		"apps", "events", "tasks",
+	} {
+		if _, err := tx.ExecContext(ctx, `UPDATE `+table+` SET user_id = ? WHERE user_id IS NULL`, userID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// DeleteOwnedData removes every row owned by a user across the owned tables.
+// user_id has no foreign key (the legacy token uses a synthetic identity), so
+// account deletion must clean up explicitly. Child rows (note tags, links,
+// properties) cascade from their parent tables.
+func (r *UserRepo) DeleteOwnedData(ctx context.Context, userID string) error {
+	tx, err := r.db.BeginTxx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, table := range []string{
+		"diagrams", "wishlist_items", "projects", "folders", "notes",
+		"apps", "events", "tasks",
+	} {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id = ?`, userID); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM user_settings WHERE user_id = ?`, userID); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (r *UserRepo) Delete(ctx context.Context, id string) error {
 	res, err := r.db.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, id)
 	if err != nil {

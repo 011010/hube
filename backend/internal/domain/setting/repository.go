@@ -19,4 +19,11 @@ type Repository interface {
 	// Seed writes value for key only when the key is not already set, so
 	// environment defaults never overwrite user-configured values.
 	Seed(ctx context.Context, key, value string) error
+
+	// GetUserAll returns one user's preferences (the user_settings table,
+	// separate from the global settings above).
+	GetUserAll(ctx context.Context, userID string) (map[string]string, error)
+
+	// SetUser writes one user's preference.
+	SetUser(ctx context.Context, userID, key, value string) error
 }

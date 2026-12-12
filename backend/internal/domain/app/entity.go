@@ -1,7 +1,8 @@
 package app
 
 type App struct {
-	ID          string `db:"id"          json:"id"`
+	ID          string  `db:"id"          json:"id"`
+	UserID      *string `db:"user_id"     json:"-"`
 	Name        string `db:"name"         json:"name"`
 	Description string `db:"description"  json:"description"`
 	URL         string `db:"url"          json:"url"`

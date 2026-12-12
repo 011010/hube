@@ -1,14 +1,19 @@
 -- Ownership. Existing rows belong to the bootstrap admin, which is created at
 -- startup before this migration runs on an upgraded database. Every owned
 -- table gets user_id plus an index for the per-user listing queries.
-ALTER TABLE tasks ADD COLUMN user_id TEXT REFERENCES users(id) ON DELETE CASCADE;
-ALTER TABLE events ADD COLUMN user_id TEXT REFERENCES users(id) ON DELETE CASCADE;
-ALTER TABLE apps ADD COLUMN user_id TEXT REFERENCES users(id) ON DELETE CASCADE;
-ALTER TABLE notes ADD COLUMN user_id TEXT REFERENCES users(id) ON DELETE CASCADE;
-ALTER TABLE folders ADD COLUMN user_id TEXT REFERENCES users(id) ON DELETE CASCADE;
-ALTER TABLE projects ADD COLUMN user_id TEXT REFERENCES users(id) ON DELETE CASCADE;
-ALTER TABLE wishlist_items ADD COLUMN user_id TEXT REFERENCES users(id) ON DELETE CASCADE;
-ALTER TABLE diagrams ADD COLUMN user_id TEXT REFERENCES users(id) ON DELETE CASCADE;
+--
+-- user_id deliberately has no FOREIGN KEY: the legacy HUBE_API_TOKEN acts with
+-- a synthetic identity that is not a users row, and the security boundary is
+-- the per-user SQL filter, not referential integrity. Deleting an account
+-- removes its rows explicitly (UserRepo.DeleteOwnedData).
+ALTER TABLE tasks ADD COLUMN user_id TEXT;
+ALTER TABLE events ADD COLUMN user_id TEXT;
+ALTER TABLE apps ADD COLUMN user_id TEXT;
+ALTER TABLE notes ADD COLUMN user_id TEXT;
+ALTER TABLE folders ADD COLUMN user_id TEXT;
+ALTER TABLE projects ADD COLUMN user_id TEXT;
+ALTER TABLE wishlist_items ADD COLUMN user_id TEXT;
+ALTER TABLE diagrams ADD COLUMN user_id TEXT;
 
 CREATE INDEX idx_tasks_user_id ON tasks(user_id);
 CREATE INDEX idx_events_user_id ON events(user_id);
@@ -20,9 +25,11 @@ CREATE INDEX idx_wishlist_items_user_id ON wishlist_items(user_id);
 CREATE INDEX idx_diagrams_user_id ON diagrams(user_id);
 
 -- UI preferences are per user; the settings table keeps the global
--- (admin-only) integration values.
+-- (admin-only) integration values. Like the ownership columns, user_id has no
+-- foreign key because the legacy token acts with a synthetic identity;
+-- account deletion cleans these rows in UserRepo.DeleteOwnedData.
 CREATE TABLE IF NOT EXISTS user_settings (
-  user_id    TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  user_id    TEXT NOT NULL,
   key        TEXT NOT NULL,
   value      TEXT NOT NULL DEFAULT '',
   updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,

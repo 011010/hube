@@ -80,6 +80,8 @@ func (r *fakeUserRepo) Update(_ context.Context, u *domain.User) error {
 	return nil
 }
 
+func (r *fakeUserRepo) DeleteOwnedData(_ context.Context, _ string) error { return nil }
+
 func (r *fakeUserRepo) Delete(_ context.Context, id string) error {
 	if _, ok := r.users[id]; !ok {
 		return domain.ErrNotFound

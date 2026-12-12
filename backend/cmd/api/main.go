@@ -86,6 +86,22 @@ func main() {
 	if err := bootstrapAdmin(ctx, userSvc); err != nil {
 		log.Fatalf("bootstrap admin: %v", err)
 	}
+	// The legacy HUBE_API_TOKEN stands for the bootstrap admin so single-token
+	// deployments keep seeing the same data after ownership was introduced.
+	legacyUserID := ""
+	if users, err := userSvc.List(ctx); err == nil {
+		for _, u := range users {
+			if u.IsAdmin {
+				legacyUserID = u.ID
+				break
+			}
+		}
+	}
+	if legacyUserID != "" {
+		if err := userRepo.AdoptOrphanedData(ctx, legacyUserID); err != nil {
+			log.Printf("warn: adopt orphaned data: %v", err)
+		}
+	}
 	_ = sessionRepo.DeleteExpired(ctx)
 
 	// Seed integration config from env vars (only if not already stored in DB).
@@ -173,7 +189,7 @@ func main() {
 		origins = append(origins, "https://"+domain, "http://"+domain)
 	}
 
-	router := hubehttp.NewRouter(taskSvc, eventSvc, appSvc, noteSvc, folderSvc, projectSvc, settingSvc, wishlistSvc, diagramSvc, ragSvc, clipSvc, emailSvc, moneyMonkey, payPinga, claudeClient, openaiClient, hubExecutor, backupSvc, exportSvc, userSvc, origins, apiToken, middleware.Idempotency(db))
+	router := hubehttp.NewRouter(taskSvc, eventSvc, appSvc, noteSvc, folderSvc, projectSvc, settingSvc, wishlistSvc, diagramSvc, ragSvc, clipSvc, emailSvc, moneyMonkey, payPinga, claudeClient, openaiClient, hubExecutor, backupSvc, exportSvc, userSvc, legacyUserID, origins, apiToken, middleware.Idempotency(db))
 
 	addr := fmt.Sprintf(":%s", port)
 	log.Printf("hube API running on %s", addr)
