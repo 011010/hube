@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -16,9 +17,20 @@ func okHandler() http.Handler {
 	})
 }
 
+// fakeSessions resolves exactly one known token, expiring after the map lookup.
+func fakeSessions(known map[string]Identity) SessionResolver {
+	return func(_ context.Context, token string) (string, bool, bool) {
+		id, ok := known[token]
+		return id.UserID, id.IsAdmin, ok
+	}
+}
+
 func TestAuth(t *testing.T) {
-	const token = "secret-token"
-	handler := Auth(token)(okHandler())
+	const legacy = "secret-token"
+	sessions := fakeSessions(map[string]Identity{
+		"hube_session": {UserID: "user-1", IsAdmin: false},
+	})
+	handler := Auth(legacy, sessions)(okHandler())
 
 	tests := []struct {
 		name       string
@@ -29,9 +41,14 @@ func TestAuth(t *testing.T) {
 	}{
 		{"no authorization header", http.MethodGet, "/api/v1/tasks", "", http.StatusUnauthorized},
 		{"wrong token", http.MethodGet, "/api/v1/tasks", "Bearer wrong-token", http.StatusUnauthorized},
-		{"missing bearer scheme", http.MethodGet, "/api/v1/tasks", token, http.StatusUnauthorized},
-		{"correct token", http.MethodGet, "/api/v1/tasks", "Bearer " + token, http.StatusOK},
+		{"missing bearer scheme", http.MethodGet, "/api/v1/tasks", legacy, http.StatusUnauthorized},
+		{"legacy token", http.MethodGet, "/api/v1/tasks", "Bearer " + legacy, http.StatusOK},
+		{"session token", http.MethodGet, "/api/v1/tasks", "Bearer hube_session", http.StatusOK},
+		{"unknown session token", http.MethodGet, "/api/v1/tasks", "Bearer hube_unknown", http.StatusUnauthorized},
 		{"health endpoint is open", http.MethodGet, "/health", "", http.StatusOK},
+		{"register is public", http.MethodPost, "/api/v1/auth/register", "", http.StatusOK},
+		{"login is public", http.MethodPost, "/api/v1/auth/login", "", http.StatusOK},
+		{"logout still requires a token", http.MethodPost, "/api/v1/auth/logout", "", http.StatusUnauthorized},
 		{"options preflight is open", http.MethodOptions, "/api/v1/tasks", "", http.StatusOK},
 	}
 
@@ -48,8 +65,36 @@ func TestAuth(t *testing.T) {
 	}
 }
 
+func TestAuth_AttachesIdentity(t *testing.T) {
+	sessions := fakeSessions(map[string]Identity{
+		"hube_member": {UserID: "user-1", IsAdmin: false},
+		"hube_admin":  {UserID: "user-2", IsAdmin: true},
+	})
+	var got *Identity
+	handler := Auth("legacy", sessions)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		got = FromContext(r.Context())
+	}))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/tasks", nil)
+	req.Header.Set("Authorization", "Bearer hube_member")
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	assert.Equal(t, &Identity{UserID: "user-1", IsAdmin: false, Token: "hube_member"}, got)
+
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/tasks", nil)
+	req.Header.Set("Authorization", "Bearer hube_admin")
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	assert.True(t, got.IsAdmin)
+
+	req = httptest.NewRequest(http.MethodGet, "/api/v1/tasks", nil)
+	req.Header.Set("Authorization", "Bearer legacy")
+	handler.ServeHTTP(httptest.NewRecorder(), req)
+	assert.True(t, got.Legacy)
+	assert.True(t, got.IsAdmin)
+	assert.Equal(t, LegacyUserID, got.UserID)
+}
+
 func TestAuth_UnauthorizedBody(t *testing.T) {
-	handler := Auth("secret-token")(okHandler())
+	handler := Auth("secret-token", nil)(okHandler())
 
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/tasks", nil)
 	rec := httptest.NewRecorder()

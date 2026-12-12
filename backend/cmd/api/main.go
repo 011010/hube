@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	cryptoRand "crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"log"
 	"net/http"
@@ -23,6 +25,7 @@ import (
 	appproject "github.com/husari/hube/internal/application/project"
 	appsetting "github.com/husari/hube/internal/application/setting"
 	apptask "github.com/husari/hube/internal/application/task"
+	appuser "github.com/husari/hube/internal/application/user"
 	appwishlist "github.com/husari/hube/internal/application/wishlist"
 	"github.com/husari/hube/internal/infrastructure/external"
 	hubehttp "github.com/husari/hube/internal/infrastructure/http"
@@ -76,6 +79,14 @@ func main() {
 
 	settingRepo := sqlite.NewSettingRepo(db)
 	settingSvc := appsetting.NewService(settingRepo)
+
+	userRepo := sqlite.NewUserRepo(db)
+	sessionRepo := sqlite.NewSessionRepo(db)
+	userSvc := appuser.NewService(userRepo, sessionRepo, os.Getenv("HUBE_ALLOW_REGISTRATION") == "1")
+	if err := bootstrapAdmin(ctx, userSvc); err != nil {
+		log.Fatalf("bootstrap admin: %v", err)
+	}
+	_ = sessionRepo.DeleteExpired(ctx)
 
 	// Seed integration config from env vars (only if not already stored in DB).
 	// The DB is the single source of truth at runtime: clients read from it on
@@ -162,7 +173,7 @@ func main() {
 		origins = append(origins, "https://"+domain, "http://"+domain)
 	}
 
-	router := hubehttp.NewRouter(taskSvc, eventSvc, appSvc, noteSvc, folderSvc, projectSvc, settingSvc, wishlistSvc, diagramSvc, ragSvc, clipSvc, emailSvc, moneyMonkey, payPinga, claudeClient, openaiClient, hubExecutor, backupSvc, exportSvc, origins, apiToken, middleware.Idempotency(db))
+	router := hubehttp.NewRouter(taskSvc, eventSvc, appSvc, noteSvc, folderSvc, projectSvc, settingSvc, wishlistSvc, diagramSvc, ragSvc, clipSvc, emailSvc, moneyMonkey, payPinga, claudeClient, openaiClient, hubExecutor, backupSvc, exportSvc, userSvc, origins, apiToken, middleware.Idempotency(db))
 
 	addr := fmt.Sprintf(":%s", port)
 	log.Printf("hube API running on %s", addr)
@@ -187,6 +198,39 @@ func hasIntegrationKey(ctx context.Context, svc *appsetting.Service, key string)
 		return false, ""
 	}
 	return v != "", v
+}
+
+// bootstrapAdmin guarantees at least one account exists after startup. The
+// password comes from HUBE_ADMIN_PASSWORD; without it, a random one is
+// generated and logged once so the operator can still log in.
+func bootstrapAdmin(ctx context.Context, svc *appuser.Service) error {
+	users, err := svc.List(ctx)
+	if err != nil || len(users) > 0 {
+		return err
+	}
+	username := os.Getenv("HUBE_ADMIN_USER")
+	if username == "" {
+		username = "admin"
+	}
+	password := os.Getenv("HUBE_ADMIN_PASSWORD")
+	generated := false
+	if password == "" {
+		raw := make([]byte, 16)
+		if _, err := cryptoRand.Read(raw); err != nil {
+			return err
+		}
+		password = hex.EncodeToString(raw)
+		generated = true
+	}
+	if _, err := svc.CreateAsAdmin(ctx, username, password, true); err != nil {
+		return err
+	}
+	if generated {
+		log.Printf("created bootstrap admin %q with generated password: %s (set HUBE_ADMIN_PASSWORD to choose it)", username, password)
+	} else {
+		log.Printf("created bootstrap admin %q", username)
+	}
+	return nil
 }
 
 func logBootIntegrations(ctx context.Context, svc *appsetting.Service) {

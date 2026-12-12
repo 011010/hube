@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/husari/hube/internal/infrastructure/http/middleware"
 )
 
 // expectedUpdatedAtHeader carries the client's last known updated_at so a
@@ -51,6 +52,23 @@ func normalizeClientID(id *string) error {
 		return fmt.Errorf("id must be a UUID")
 	}
 	return nil
+}
+
+// RequireAdmin is a router middleware for admin-only routes. It expects Auth
+// to have run already; without an identity the request is unauthorized.
+func RequireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		id := middleware.FromContext(r.Context())
+		if id == nil {
+			writeError(w, http.StatusUnauthorized, nil)
+			return
+		}
+		if !id.IsAdmin {
+			writeError(w, http.StatusForbidden, fmt.Errorf("admin access required"))
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func writeJSON(w http.ResponseWriter, status int, v any) {
