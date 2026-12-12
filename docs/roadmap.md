@@ -21,19 +21,6 @@ PWA service worker.
 Acceptance: a subscribed browser receives a notification for a task due today;
 unsubscribing stops it.
 
-### Multi-user and shared workspaces
-
-**Status:** todo · **Priority:** low
-
-Auth is a single `HUBE_API_TOKEN`; there is no users table and no ownership
-column.
-
-Next: design accounts, sessions, and a workspace/owner boundary across notes,
-tasks, projects, events, folders, wishlist, diagrams, and settings.
-
-Acceptance: two users cannot read or mutate each other's data; the existing
-single-token mode remains available for self-hosting.
-
 ### AI task breakdown
 
 **Status:** todo · **Priority:** low
@@ -63,6 +50,11 @@ Calendar; recurrence and time zones survive the round trip.
 
 ## Closed recently
 
+- **Multi-user and shared workspaces** — accounts with password login, revocable
+  sessions, per-user ownership on every entity, admin-only integrations and
+  per-user preferences; the single-token mode stays available. Shipped on
+  `feat/multi-user`. Shared workspaces with several members per workspace are
+  still not implemented (strict isolation only).
 - **PWA and offline** — installable shell with an update prompt, a persisted
   query cache for offline reads, a persisted mutation queue that replays with
   idempotency keys and version preconditions, and a pending-changes drawer with

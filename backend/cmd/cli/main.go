@@ -27,12 +27,16 @@ func main() {
 				// and frontend/vite.config.ts's dev proxy target).
 				apiURL = "http://localhost:8080"
 			}
-			// Bearer token for the API (must match the server's HUBE_API_TOKEN).
+			// Bearer token for the API (must match the server's HUBE_API_TOKEN,
+			// or be a session token saved by `hube login`). Env wins.
 			apiToken = os.Getenv("HUBE_TOKEN")
+			if apiToken == "" {
+				apiToken = readSavedToken()
+			}
 		},
 	}
 
-	root.AddCommand(tasksCmd(), notesCmd(), transactionsCmd(), taskCmd(), noteCmd(), exportCmd())
+	root.AddCommand(tasksCmd(), notesCmd(), transactionsCmd(), taskCmd(), noteCmd(), exportCmd(), loginCmd())
 
 	if err := root.Execute(); err != nil {
 		os.Exit(1)
@@ -383,6 +387,83 @@ func transactionsCmd() *cobra.Command {
 	}
 }
 
+// ── login ──────────────────────────────────────────────────────────────────
+
+// tokenPath is where `hube login` stores the session token: the per-user
+// config directory, so it survives shell restarts. HUBE_TOKEN still wins.
+func tokenPath() (string, error) {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "hube", "token"), nil
+}
+
+func readSavedToken() string {
+	path, err := tokenPath()
+	if err != nil {
+		return ""
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(data))
+}
+
+func loginCmd() *cobra.Command {
+	var username, password string
+
+	cmd := &cobra.Command{
+		Use:   "login",
+		Short: "Log in and save the session token",
+		RunE: func(_ *cobra.Command, _ []string) error {
+			body := map[string]string{"username": username, "password": password}
+			payload, err := json.Marshal(body)
+			if err != nil {
+				return err
+			}
+			req, err := http.NewRequest(http.MethodPost, apiURL+"/api/v1/auth/login", bytes.NewReader(payload))
+			if err != nil {
+				return err
+			}
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				return fmt.Errorf("request failed: %w", err)
+			}
+			defer resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				return fmt.Errorf("login failed (%d): check the username and password", resp.StatusCode)
+			}
+			var out struct {
+				Token string `json:"token"`
+			}
+			if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+				return err
+			}
+			path, err := tokenPath()
+			if err != nil {
+				return err
+			}
+			if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+				return err
+			}
+			if err := os.WriteFile(path, []byte(out.Token), 0o600); err != nil {
+				return err
+			}
+			fmt.Printf("Logged in as %s. Token saved to %s\n", username, path)
+			return nil
+		},
+	}
+
+	cmd.Flags().StringVarP(&username, "username", "u", "", "username (required)")
+	cmd.Flags().StringVarP(&password, "password", "p", "", "password (required)")
+	_ = cmd.MarkFlagRequired("username")
+	_ = cmd.MarkFlagRequired("password")
+	return cmd
+}
+
 // ── helpers ─────────────────────────────────────────────────────────────────
 
 // newRequest builds an HTTP request and attaches the bearer token when
@@ -407,7 +488,7 @@ func do(req *http.Request) (*http.Response, error) {
 	}
 	if resp.StatusCode == http.StatusUnauthorized {
 		resp.Body.Close()
-		return nil, fmt.Errorf("API returned 401 unauthorized: set the HUBE_TOKEN environment variable to the same token as the server's HUBE_API_TOKEN")
+		return nil, fmt.Errorf("API returned 401 unauthorized: run `hube login` or set HUBE_TOKEN to the server's HUBE_API_TOKEN")
 	}
 	return resp, nil
 }

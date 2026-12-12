@@ -1,4 +1,4 @@
-# Multi-user implementation tasks
+﻿# Multi-user implementation tasks
 
 Each task is a shippable slice that keeps `go test ./...` green.
 
@@ -16,34 +16,35 @@ Each task is a shippable slice that keeps `go test ./...` green.
 
 ## 2. Ownership (backend)
 
-- [ ] 2.1 Migration `017_user_ownership.sql`: `user_id` on every owned table, backfill to the bootstrap admin, indexes.
-- [ ] 2.2 Add `UserID` to every domain entity (`json:"-"`).
-- [ ] 2.3 Scope every repository by owner (`FindAll`, `FindByID`, `FindByProject`, `Update`, `Delete`, ...).
-- [ ] 2.4 Thread the caller id through the application services.
-- [ ] 2.5 Handlers read the identity from the context and pass it down; cross-user ids return 404.
-- [ ] 2.6 Scope idempotency keys per user.
-- [ ] 2.7 Split settings: global `settings` (admin-only integration keys) and `user_settings` (preferences).
-- [ ] 2.8 Tests: second user cannot list/read/update/delete another user's rows; idempotency replay is per user.
+- [x] 2.1 Migration `017_user_ownership.sql`: `user_id` on every owned table, backfill to the bootstrap admin, indexes.
+- [x] 2.2 Add `UserID` to every domain entity (`json:"-"`).
+- [x] 2.3 Scope every repository by owner (`FindAll`, `FindByID`, `FindByProject`, `Update`, `Delete`, ...).
+- [x] 2.4 Thread the caller id through the application services.
+- [x] 2.5 Handlers read the identity from the context and pass it down; cross-user ids return 404.
+- [x] 2.6 Scope idempotency keys per user.
+- [x] 2.7 Split settings: global `settings` (admin-only integration keys) and `user_settings` (preferences).
+- [x] 2.8 Tests: second user cannot list/read/update/delete another user's rows; idempotency replay is per user.
 
 ## 3. Bootstrap and wiring
 
-- [ ] 3.1 Create the bootstrap admin on first boot (`HUBE_ADMIN_USER`/`HUBE_ADMIN_PASSWORD`, random logged password when unset).
-- [ ] 3.2 Wire everything in `cmd/api/main.go`; keep the scheduler system-wide.
-- [ ] 3.3 Migration test: an existing database is backfilled to the admin and keeps working with the legacy token.
+- [x] 3.1 Create the bootstrap admin on first boot (`HUBE_ADMIN_USER`/`HUBE_ADMIN_PASSWORD`, random logged password when unset).
+- [x] 3.2 Wire everything in `cmd/api/main.go`; keep the scheduler system-wide.
+- [x] 3.3 Migration test: an existing database is backfilled to the admin and keeps working with the legacy token.
 
 ## 4. Frontend
 
-- [ ] 4.1 `AuthContext`: store `user`, add `loginWithCredentials`, keep token login.
-- [ ] 4.2 `AuthGate`: username/password form with an access-token fallback.
-- [ ] 4.3 Logout also clears the offline mutation queue.
-- [ ] 4.4 Settings page: integration fields admin-only; preferences per user.
-- [ ] 4.5 Tests (vitest): login gate and queue clearing on logout.
+- [x] 4.1 `AuthContext`: store `user`, add `loginWithCredentials`, keep token login.
+- [x] 4.2 `AuthGate`: username/password form with an access-token fallback.
+- [x] 4.3 Logout also clears the offline mutation queue.
+- [x] 4.4 Settings page: integration fields admin-only; preferences per user.
+- [x] 4.5 Tests (vitest): login gate and queue clearing on logout.
 
 ## 5. CLI
 
-- [ ] 5.1 `hube login` (username/password) stores the session token for later commands (`HUBE_TOKEN` still wins).
+- [x] 5.1 `hube login` (username/password) stores the session token for later commands (`HUBE_TOKEN` still wins).
 
 ## 6. Docs and verification
 
-- [ ] 6.1 Update README (auth section, env vars) and `docs/roadmap.md` (close or narrow the item).
-- [ ] 6.2 `go test ./...` in the Go Docker image; `tsc -b` + `eslint` for the frontend.
+- [x] 6.1 Update README (auth section, env vars) and `docs/roadmap.md` (close or narrow the item).
+- [x] 6.2 `go test ./...` in the Go Docker image; `tsc -b` + `eslint` for the frontend.
+
