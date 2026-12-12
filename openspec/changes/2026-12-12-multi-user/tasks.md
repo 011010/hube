@@ -4,15 +4,15 @@ Each task is a shippable slice that keeps `go test ./...` green.
 
 ## 1. Accounts and sessions (backend)
 
-- [ ] 1.1 PBKDF2-HMAC-SHA256 password hasher (`crypto/pbkdf2`, stdlib) behind a small port.
-- [ ] 1.2 Migration `016_users.sql`: `users` and `sessions` tables.
-- [ ] 1.3 Domain `user` package: `User` entity (validation: username, password rules), `Session`, repository interfaces.
-- [ ] 1.4 SQLite `UserRepo` and `SessionRepo` (store only the SHA-256 hash of the session token).
-- [ ] 1.5 Application `user` service: Register, Login, Logout, Me, List/Update/Delete (admin), last-admin guards.
-- [ ] 1.6 HTTP auth endpoints: `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`.
-- [ ] 1.7 Middleware: resolve `hube_` session tokens and the legacy `HUBE_API_TOKEN` (admin); put identity in the request context.
-- [ ] 1.8 Admin-only `/users` routes.
-- [ ] 1.9 Tests: password hashing, login/logout, expired/revoked session, legacy token, last-admin guards.
+- [x] 1.1 PBKDF2-HMAC-SHA256 password hasher (`crypto/pbkdf2`, stdlib) behind a small port.
+- [x] 1.2 Migration `016_users.sql`: `users` and `sessions` tables.
+- [x] 1.3 Domain `user` package: `User` entity (validation: username, password rules), `Session`, repository interfaces.
+- [x] 1.4 SQLite `UserRepo` and `SessionRepo` (store only the SHA-256 hash of the session token).
+- [x] 1.5 Application `user` service: Register, Login, Logout, Me, List/Update/Delete (admin), last-admin guards.
+- [x] 1.6 HTTP auth endpoints: `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`.
+- [x] 1.7 Middleware: resolve `hube_` session tokens and the legacy `HUBE_API_TOKEN` (admin); put identity in the request context.
+- [x] 1.8 Admin-only `/users` routes.
+- [x] 1.9 Tests: password hashing, login/logout, expired/revoked session, legacy token, last-admin guards.
 
 ## 2. Ownership (backend)
 

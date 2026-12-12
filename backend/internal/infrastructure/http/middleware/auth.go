@@ -6,6 +6,8 @@ import (
 	"crypto/subtle"
 	"net/http"
 	"strings"
+
+	domainidentity "github.com/husari/hube/internal/domain/identity"
 )
 
 const bearerPrefix = "Bearer "
@@ -81,7 +83,11 @@ func Auth(legacyToken string, sessions SessionResolver) func(http.Handler) http.
 				unauthorized(w)
 				return
 			}
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), identityKey{}, identity)))
+			// Repositories read the owner from this context value.
+			ctx := domainidentity.WithUser(r.Context(), domainidentity.User{
+				ID: identity.UserID, IsAdmin: identity.IsAdmin, Legacy: identity.Legacy,
+			})
+			next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, identityKey{}, identity)))
 		})
 	}
 }

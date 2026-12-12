@@ -56,6 +56,9 @@ var idempotencyKeysSQL string
 //go:embed migrations/016_users.sql
 var usersSQL string
 
+//go:embed migrations/017_user_ownership.sql
+var userOwnershipSQL string
+
 type migration struct {
 	name string
 	sql  string
@@ -78,6 +81,7 @@ var migrations = []migration{
 	{"014_note_links_target_index", noteLinksTargetIndexSQL},
 	{"015_idempotency_keys", idempotencyKeysSQL},
 	{"016_users", usersSQL},
+	{"017_user_ownership", userOwnershipSQL},
 }
 
 // RunMigrations applies all pending migrations to the provided database.

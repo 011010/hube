@@ -32,6 +32,7 @@ func (e *ValidationError) Error() string {
 
 type Project struct {
 	ID             string    `json:"id"              db:"id"`
+	UserID         *string   `json:"-"               db:"user_id"`
 	Name           string    `json:"name"            db:"name"`
 	Description    string    `json:"description"     db:"description"`
 	Status         Status    `json:"status"          db:"status"`

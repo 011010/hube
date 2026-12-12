@@ -97,11 +97,26 @@ new dependency is added. Session tokens are 32 random bytes (`hube_` prefix).
 
 ## Repository scoping
 
-Each repository method that touches owned data takes the owner id, either as
-an explicit argument (`FindAll(ctx, userID)`, `FindByID(ctx, userID, id)`) or
-through the entity (`Create` writes `t.UserID`, `Update`/`Delete` add
-`WHERE id = ? AND user_id = ?`). This is the pattern that makes cross-user
-access impossible at the SQL layer instead of relying on handlers.
+Each repository reads the owner from the request context through a small
+`identity` package in the domain layer:
+
+```go
+type User struct{ ID string; IsAdmin bool; Legacy bool }
+func WithUser(ctx context.Context, u User) context.Context
+func UserFrom(ctx context.Context) (User, bool)
+```
+
+The auth middleware attaches the identity; repositories add `AND user_id = ?`
+to every read/update/delete and write `user_id` on create. The rationale for
+the context instead of an explicit argument on every method: the identity is
+request-scoped, so it belongs in the context; services and handlers keep their
+signatures, and the isolation rule lives in one layer (SQL) where it can be
+tested per entity.
+
+A context without identity is *system mode* (boot backfill, the recurring-task
+scheduler, unit tests) and applies no filter. In production every request goes
+through the global Auth middleware, so no HTTP path can reach a repository
+without an identity. This contract is documented on the identity package.
 
 Domain entities gain a `UserID string \`db:"user_id" json:"-"\`` field: it is
 never sent to clients, so ownership cannot be reassigned through the API.
