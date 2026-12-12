@@ -21,7 +21,7 @@ import { SettingsPage } from './pages/Settings'
 import { WishlistPage } from './pages/Wishlist'
 import { NetworkPage } from './pages/Network'
 import { DocsPage } from './pages/Docs'
-import { ErrorBoundary } from './components/ErrorBoundary'
+import { RouteErrorBoundary } from './components/RouteErrorBoundary'
 import { PwaUpdatePrompt } from './components/molecules/PwaUpdatePrompt'
 import { OfflineIndicator } from './components/molecules/OfflineIndicator'
 import { shouldRegisterServiceWorker } from './pwa/register'
@@ -128,7 +128,7 @@ function AppContent() {
             </div>
           </div>
           <main className="flex-1 overflow-y-auto animate-fadeIn">
-          <ErrorBoundary>
+          <RouteErrorBoundary>
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/launcher" element={<LauncherPage />} />
@@ -143,7 +143,7 @@ function AppContent() {
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/docs" element={<DocsPage />} />
           </Routes>
-          </ErrorBoundary>
+          </RouteErrorBoundary>
           </main>
           {shouldRegisterServiceWorker() && <PwaUpdatePrompt />}
         </div>
