@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/husari/hube/internal/domain/identity"
 	"github.com/jmoiron/sqlx"
 )
 
@@ -45,6 +46,10 @@ func Idempotency(db *sqlx.DB) func(http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
+			// Keys are scoped per user: two users replaying the same
+			// client-generated key must never see each other's response.
+			userID := identity.ID(r.Context())
+			key = scopedKey(userID, key)
 
 			row, found, err := findIdempotencyRow(r.Context(), db, key)
 			if err != nil {
@@ -57,8 +62,8 @@ func Idempotency(db *sqlx.DB) func(http.Handler) http.Handler {
 			}
 
 			res, err := db.ExecContext(r.Context(),
-				`INSERT OR IGNORE INTO idempotency_keys (key, method, path) VALUES (?, ?, ?)`,
-				key, r.Method, r.URL.Path)
+				`INSERT OR IGNORE INTO idempotency_keys (key, method, path, user_id) VALUES (?, ?, ?, ?)`,
+				key, r.Method, r.URL.Path, userID)
 			if err != nil {
 				writeMiddlewareJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal server error"})
 				return
@@ -179,6 +184,15 @@ func isSafeMethod(method string) bool {
 	default:
 		return false
 	}
+}
+
+// scopedKey namespaces a client key by user so equal keys from different users
+// never collide in the shared idempotency table.
+func scopedKey(userID, key string) string {
+	if userID == "" {
+		return key
+	}
+	return userID + ":" + key
 }
 
 func writeMiddlewareJSON(w http.ResponseWriter, status int, v any) {

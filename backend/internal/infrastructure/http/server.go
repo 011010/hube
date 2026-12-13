@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -17,6 +18,7 @@ import (
 	appproject "github.com/husari/hube/internal/application/project"
 	appsetting "github.com/husari/hube/internal/application/setting"
 	apptask "github.com/husari/hube/internal/application/task"
+	appuser "github.com/husari/hube/internal/application/user"
 	appwishlist "github.com/husari/hube/internal/application/wishlist"
 	"github.com/husari/hube/internal/infrastructure/external"
 	"github.com/husari/hube/internal/infrastructure/http/handler"
@@ -58,6 +60,8 @@ func NewRouter(
 	hubExec *appai.HubExecutor,
 	backupSvc *backup.Service,
 	exportSvc *backup.ExportService,
+	userSvc *appuser.Service,
+	legacyUserID string,
 	allowedOrigins []string,
 	apiToken string,
 	idem func(http.Handler) http.Handler,
@@ -80,12 +84,24 @@ func NewRouter(
 	}))
 	// Auth runs after CORS so that 401 responses still carry CORS headers and
 	// browsers can read the status code instead of a CORS error.
-	r.Use(middleware.Auth(apiToken))
+	r.Use(middleware.Auth(apiToken, legacyUserID, func(ctx context.Context, token string) (string, bool, bool) {
+		u, err := userSvc.Authenticate(ctx, token)
+		if err != nil {
+			return "", false, false
+		}
+		return u.ID, u.IsAdmin, true
+	}))
 	// Idempotency runs inside Auth: only authenticated mutating requests are
 	// captured, and the Recoverer outside still contains a panicking handler.
 	r.Use(idem)
 
 	r.Route("/api/v1", func(r chi.Router) {
+		uh := handler.NewUserHandler(userSvc)
+		r.Route("/auth", uh.AuthRoutes())
+		r.Group(func(r chi.Router) {
+			r.Use(handler.RequireAdmin)
+			r.Route("/users", uh.AdminRoutes())
+		})
 		r.Route("/tasks", handler.NewTaskHandler(taskSvc).Routes())
 		r.Route("/events", handler.NewEventHandler(eventSvc).Routes())
 		r.Route("/apps", handler.NewAppHandler(appSvc).Routes())

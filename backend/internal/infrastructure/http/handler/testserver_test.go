@@ -1,4 +1,4 @@
-package handler
+﻿package handler
 
 import (
 	"bytes"
@@ -20,6 +20,7 @@ import (
 	appproject "github.com/husari/hube/internal/application/project"
 	appsetting "github.com/husari/hube/internal/application/setting"
 	apptask "github.com/husari/hube/internal/application/task"
+	appuser "github.com/husari/hube/internal/application/user"
 	appwishlist "github.com/husari/hube/internal/application/wishlist"
 	"github.com/husari/hube/internal/infrastructure/http/middleware"
 	"github.com/husari/hube/internal/infrastructure/sqlite"
@@ -54,7 +55,7 @@ func (f *fakeExtractor) Extract(_ context.Context, _ string) (*appnote.Extracted
 // clipFake is the instance behind the most recent test server. newTestServer
 // replaces it on every call, so each test starts from a clean fake and reads
 // its fields through the package variable. Safe only because this package's
-// tests run sequentially (no t.Parallel) — a future parallel test must switch
+// tests run sequentially (no t.Parallel) â€” a future parallel test must switch
 // to per-server fake instances instead of the shared package variable.
 var clipFake *fakeExtractor
 
@@ -87,6 +88,8 @@ func newTestServer(t *testing.T) *httptest.Server {
 	wishlistSvc := appwishlist.NewService(wishlistRepo)
 	diagramSvc := appdiagram.NewService(diagramRepo)
 	settingSvc := appsetting.NewService(settingRepo)
+	userRepo := sqlite.NewUserRepo(db)
+	userSvc := appuser.NewService(userRepo, sqlite.NewSessionRepo(db), false)
 
 	r := chi.NewRouter()
 	r.Use(chimiddleware.Recoverer)
@@ -96,9 +99,21 @@ func newTestServer(t *testing.T) *httptest.Server {
 			next.ServeHTTP(w, req)
 		})
 	})
-	r.Use(middleware.Auth(testToken))
+	r.Use(middleware.Auth(testToken, "", func(ctx context.Context, token string) (string, bool, bool) {
+		u, err := userSvc.Authenticate(ctx, token)
+		if err != nil {
+			return "", false, false
+		}
+		return u.ID, u.IsAdmin, true
+	}))
 
 	r.Route("/api/v1", func(r chi.Router) {
+		uh := NewUserHandler(userSvc)
+		r.Route("/auth", uh.AuthRoutes())
+		r.Group(func(r chi.Router) {
+			r.Use(RequireAdmin)
+			r.Route("/users", uh.AdminRoutes())
+		})
 		r.Route("/tasks", NewTaskHandler(taskSvc).Routes())
 		r.Route("/events", NewEventHandler(eventSvc).Routes())
 		r.Route("/apps", NewAppHandler(appSvc).Routes())
@@ -201,3 +216,5 @@ func mustPostRaw(t *testing.T, url string, body []byte) *http.Response {
 func resourceURL(base, resource, id string) string {
 	return fmt.Sprintf("%s/api/v1/%s/%s", base, resource, id)
 }
+
+

@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	cryptoRand "crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"log"
 	"net/http"
@@ -23,6 +25,7 @@ import (
 	appproject "github.com/husari/hube/internal/application/project"
 	appsetting "github.com/husari/hube/internal/application/setting"
 	apptask "github.com/husari/hube/internal/application/task"
+	appuser "github.com/husari/hube/internal/application/user"
 	appwishlist "github.com/husari/hube/internal/application/wishlist"
 	"github.com/husari/hube/internal/infrastructure/external"
 	hubehttp "github.com/husari/hube/internal/infrastructure/http"
@@ -45,7 +48,10 @@ func main() {
 	}
 	apiToken := os.Getenv("HUBE_API_TOKEN")
 	if apiToken == "" {
-		log.Fatal("HUBE_API_TOKEN is required: the API refuses all requests without it. Set it in your environment or .env file. Generate one with: openssl rand -hex 32")
+		// Optional in multi-user deployments: accounts and sessions are
+		// enough. When set, the static token keeps working as an admin
+		// credential for the CLI, curl and single-token self-hosting.
+		log.Println("HUBE_API_TOKEN not set: legacy static admin token disabled, use account login")
 	}
 
 	db, err := sqlite.Open(dbPath)
@@ -76,6 +82,38 @@ func main() {
 
 	settingRepo := sqlite.NewSettingRepo(db)
 	settingSvc := appsetting.NewService(settingRepo)
+
+	userRepo := sqlite.NewUserRepo(db)
+	sessionRepo := sqlite.NewSessionRepo(db)
+	userSvc := appuser.NewService(userRepo, sessionRepo, os.Getenv("HUBE_ALLOW_REGISTRATION") == "1")
+	// Bootstrap an admin only when the operator asked for one. Otherwise the
+	// first account registered through the UI becomes the admin.
+	if os.Getenv("HUBE_ADMIN_PASSWORD") != "" || os.Getenv("HUBE_ADMIN_USER") != "" {
+		if err := bootstrapAdmin(ctx, userSvc); err != nil {
+			log.Fatalf("bootstrap admin: %v", err)
+		}
+	} else if n, err := userRepo.Count(ctx); err == nil && n == 0 {
+		log.Println("no admin yet: the first account registered in the UI becomes the admin")
+	}
+	// The legacy HUBE_API_TOKEN stands for the bootstrap admin so single-token
+	// deployments keep seeing the same data after ownership was introduced.
+	// Without an admin it keeps its synthetic identity and still sees
+	// unowned rows (see ownerFilter).
+	legacyUserID := ""
+	if users, err := userSvc.List(ctx); err == nil {
+		for _, u := range users {
+			if u.IsAdmin {
+				legacyUserID = u.ID
+				break
+			}
+		}
+	}
+	if legacyUserID != "" {
+		if err := userRepo.AdoptOrphanedData(ctx, legacyUserID); err != nil {
+			log.Printf("warn: adopt orphaned data: %v", err)
+		}
+	}
+	_ = sessionRepo.DeleteExpired(ctx)
 
 	// Seed integration config from env vars (only if not already stored in DB).
 	// The DB is the single source of truth at runtime: clients read from it on
@@ -162,7 +200,7 @@ func main() {
 		origins = append(origins, "https://"+domain, "http://"+domain)
 	}
 
-	router := hubehttp.NewRouter(taskSvc, eventSvc, appSvc, noteSvc, folderSvc, projectSvc, settingSvc, wishlistSvc, diagramSvc, ragSvc, clipSvc, emailSvc, moneyMonkey, payPinga, claudeClient, openaiClient, hubExecutor, backupSvc, exportSvc, origins, apiToken, middleware.Idempotency(db))
+	router := hubehttp.NewRouter(taskSvc, eventSvc, appSvc, noteSvc, folderSvc, projectSvc, settingSvc, wishlistSvc, diagramSvc, ragSvc, clipSvc, emailSvc, moneyMonkey, payPinga, claudeClient, openaiClient, hubExecutor, backupSvc, exportSvc, userSvc, legacyUserID, origins, apiToken, middleware.Idempotency(db))
 
 	addr := fmt.Sprintf(":%s", port)
 	log.Printf("hube API running on %s", addr)
@@ -187,6 +225,39 @@ func hasIntegrationKey(ctx context.Context, svc *appsetting.Service, key string)
 		return false, ""
 	}
 	return v != "", v
+}
+
+// bootstrapAdmin guarantees at least one account exists after startup. The
+// password comes from HUBE_ADMIN_PASSWORD; without it, a random one is
+// generated and logged once so the operator can still log in.
+func bootstrapAdmin(ctx context.Context, svc *appuser.Service) error {
+	users, err := svc.List(ctx)
+	if err != nil || len(users) > 0 {
+		return err
+	}
+	username := os.Getenv("HUBE_ADMIN_USER")
+	if username == "" {
+		username = "admin"
+	}
+	password := os.Getenv("HUBE_ADMIN_PASSWORD")
+	generated := false
+	if password == "" {
+		raw := make([]byte, 16)
+		if _, err := cryptoRand.Read(raw); err != nil {
+			return err
+		}
+		password = hex.EncodeToString(raw)
+		generated = true
+	}
+	if _, err := svc.CreateAsAdmin(ctx, username, password, true); err != nil {
+		return err
+	}
+	if generated {
+		log.Printf("created bootstrap admin %q with generated password: %s (set HUBE_ADMIN_PASSWORD to choose it)", username, password)
+	} else {
+		log.Printf("created bootstrap admin %q", username)
+	}
+	return nil
 }
 
 func logBootIntegrations(ctx context.Context, svc *appsetting.Service) {

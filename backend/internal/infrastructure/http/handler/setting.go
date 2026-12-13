@@ -2,9 +2,11 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	appsetting "github.com/husari/hube/internal/application/setting"
+	"github.com/husari/hube/internal/infrastructure/http/middleware"
 )
 
 type SettingHandler struct{ svc *appsetting.Service }
@@ -49,53 +51,107 @@ type integrationSettingsRequest struct {
 }
 
 func (h *SettingHandler) Get(w http.ResponseWriter, r *http.Request) {
+	id := middleware.FromContext(r.Context())
+	if id == nil {
+		writeError(w, http.StatusUnauthorized, nil)
+		return
+	}
 	all, err := h.svc.GetAll(r.Context())
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, err)
 		return
 	}
-	monkeyURL := all["integration.monkeyapi_url"]
-	payURL := all["integration.paypinga_url"]
-	// GetAll masks sensitive values with a non-empty sentinel, so a non-empty
-	// value here means a key is stored — without exposing the key itself.
-	writeJSON(w, http.StatusOK, settingsResponse{
-		General: generalSettings{
-			DisplayName:     all["general.display_name"],
-			ViewPreferences: all["general.view_preferences"],
-			NotesViews:      all["general.notes_views"],
-		},
-		Integrations: integrationSettingsResponse{
+	prefs, err := h.svc.GetUserAll(r.Context(), id.UserID)
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	// Preferences are per user; the admin's fall back to the global values so
+	// settings saved before accounts existed stay visible.
+	pick := func(key string) string {
+		if v := prefs[key]; v != "" {
+			return v
+		}
+		if id.IsAdmin {
+			return all[key]
+		}
+		return ""
+	}
+	// Integrations are admin-only: a member never sees the URLs or whether
+	// keys are configured.
+	integrations := integrationSettingsResponse{}
+	if id.IsAdmin {
+		monkeyURL := all["integration.monkeyapi_url"]
+		payURL := all["integration.paypinga_url"]
+		// GetAll masks sensitive values with a non-empty sentinel, so a
+		// non-empty value here means a key is stored.
+		integrations = integrationSettingsResponse{
 			MonkeyAPIURL:     monkeyURL,
 			MonkeyAPIKeySet:  all["integration.monkeyapi_key"] != "",
 			MonkeyAPIEnabled: monkeyURL != "",
 			PayPingaURL:      payURL,
 			PayPingaKeySet:   all["integration.paypinga_key"] != "",
 			PayPingaEnabled:  payURL != "",
+		}
+	}
+	writeJSON(w, http.StatusOK, settingsResponse{
+		General: generalSettings{
+			DisplayName:     pick("general.display_name"),
+			ViewPreferences: pick("general.view_preferences"),
+			NotesViews:      pick("general.notes_views"),
 		},
+		Integrations: integrations,
 	})
 }
 
 func (h *SettingHandler) Put(w http.ResponseWriter, r *http.Request) {
+	id := middleware.FromContext(r.Context())
+	if id == nil {
+		writeError(w, http.StatusUnauthorized, nil)
+		return
+	}
 	var payload settingsRequest
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
 		writeError(w, http.StatusBadRequest, err)
 		return
 	}
 	ctx := r.Context()
+
+	// General settings are the caller's own preferences.
+	for k, v := range map[string]string{
+		"general.display_name":     payload.General.DisplayName,
+		"general.view_preferences": payload.General.ViewPreferences,
+		"general.notes_views":      payload.General.NotesViews,
+	} {
+		if err := h.svc.SetUser(ctx, id.UserID, k, v); err != nil {
+			writeError(w, http.StatusInternalServerError, err)
+			return
+		}
+	}
+
+	// Integrations are global and admin-only.
+	i := payload.Integrations
+	wantsIntegration := i.MonkeyAPIURL != "" || i.MonkeyAPIKey != "" ||
+		i.PayPingaURL != "" || i.PayPingaKey != ""
+	if !id.IsAdmin {
+		if wantsIntegration {
+			writeError(w, http.StatusForbidden, errors.New("admin access required"))
+			return
+		}
+		h.Get(w, r)
+		return
+	}
 	pairs := map[string]string{
-		"general.display_name":      payload.General.DisplayName,
-		"general.view_preferences":  payload.General.ViewPreferences,
-		"general.notes_views":       payload.General.NotesViews,
-		"integration.monkeyapi_url": payload.Integrations.MonkeyAPIURL,
-		"integration.paypinga_url":  payload.Integrations.PayPingaURL,
+		"integration.monkeyapi_url": i.MonkeyAPIURL,
+		"integration.paypinga_url":  i.PayPingaURL,
 	}
 	// API keys are write-only: only overwrite the stored key when the incoming
 	// value is non-empty (empty string = "leave unchanged").
-	if payload.Integrations.MonkeyAPIKey != "" {
-		pairs["integration.monkeyapi_key"] = payload.Integrations.MonkeyAPIKey
+	if i.MonkeyAPIKey != "" {
+		pairs["integration.monkeyapi_key"] = i.MonkeyAPIKey
 	}
-	if payload.Integrations.PayPingaKey != "" {
-		pairs["integration.paypinga_key"] = payload.Integrations.PayPingaKey
+	if i.PayPingaKey != "" {
+		pairs["integration.paypinga_key"] = i.PayPingaKey
 	}
 	for k, v := range pairs {
 		if err := h.svc.Set(ctx, k, v); err != nil {

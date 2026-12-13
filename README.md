@@ -66,7 +66,10 @@ The web container exposes port `80`. The API is internal (only accessible by the
 
 | Variable | Default | Description |
 |---|---|---|
-| `HUBE_API_TOKEN` | — | **Required.** Bearer token the API requires on every request. The server refuses to start without it. Generate with `openssl rand -hex 32` |
+| `HUBE_API_TOKEN` | — | Optional static admin bearer token for single-token mode (CLI, curl, existing deployments). When unset, only account sessions authenticate. Generate with `openssl rand -hex 32` |
+| `HUBE_ADMIN_USER` | `admin` | Username of the bootstrap account, created only when `HUBE_ADMIN_USER` or `HUBE_ADMIN_PASSWORD` is set. Otherwise the first account registered in the UI becomes the admin |
+| `HUBE_ADMIN_PASSWORD` | random, logged once | Password of the bootstrap admin |
+| `HUBE_ALLOW_REGISTRATION` | unset | Set to `1` to let anyone register an account after the first user exists |
 | `PORT` | `8080` | API listen port |
 | `DB_PATH` | `./hube.db` | SQLite database path |
 | `HUBE_DOMAIN` | — | Public domain added to the CORS allowlist (`https://` and `http://`) |
@@ -94,10 +97,21 @@ restart. The in-app **Docs → Configuration** page lists every variable.
 
 ## Authentication
 
-The API requires a bearer token on every request (except `GET /health` and CORS preflight). Set `HUBE_API_TOKEN` on the server; requests must send `Authorization: Bearer <token>`.
+Every request needs a bearer credential, except `GET /health`, the two public auth endpoints (`POST /api/v1/auth/register`, `POST /api/v1/auth/login`) and CORS preflight. There are two kinds of credential:
 
-- **CLI**: set `HUBE_TOKEN` to the same value — the CLI attaches it to every request automatically.
-- **Frontend**: the web app asks for the token once and stores it in the browser.
+- **Session token** (`hube_…`) from logging in with a username and password. `POST /api/v1/auth/login` returns it; `POST /api/v1/auth/logout` revokes it. Sessions last 30 days and are stored hashed in the database.
+- **Legacy API token** (`HUBE_API_TOKEN`): a static admin credential kept for single-token self-hosting, the CLI and curl. It acts as the bootstrap admin, so it sees the same data as before accounts existed.
+
+Accounts:
+
+- The first account is the admin. On first boot the server creates one from `HUBE_ADMIN_USER`/`HUBE_ADMIN_PASSWORD` (a random password is logged once when the password is unset), or the first `POST /auth/register` creates it.
+- Later registrations are closed unless `HUBE_ALLOW_REGISTRATION=1`; admins can create and manage accounts through `GET/POST/PUT/DELETE /api/v1/users`.
+- Each user only sees and mutates their own notes, tasks, projects, events, folders, apps, wishlist items and diagrams. Integration settings are shared and admin-only; display preferences are per user.
+
+Client setup:
+
+- **CLI**: run `hube login -u <username> -p <password>` (it saves the session token), or set `HUBE_TOKEN` to a token (a session token or the server's `HUBE_API_TOKEN`; the env var wins).
+- **Frontend**: the web app shows a login screen with an access-token fallback.
 
 ## PWA and offline
 
@@ -181,7 +195,13 @@ Resource endpoints:
 | `GET`, `PUT`, `DELETE` | `/wishlist/{id}` | Read, update, delete |
 | `GET`, `POST` | `/diagrams` | List or create diagrams |
 | `GET`, `PUT`, `DELETE` | `/diagrams/{id}` | Read, update, delete |
-| `GET`, `PUT` | `/settings` | Read (keys masked) or update settings |
+| `GET`, `PUT` | `/settings` | Read or update settings (integrations are admin-only; general settings are per user) |
+| `POST` | `/auth/register` | Create an account (public; only open before the first user, or with `HUBE_ALLOW_REGISTRATION=1`) |
+| `POST` | `/auth/login` | Log in — body: `{ username, password }`, returns `{ token, user }` (public) |
+| `POST` | `/auth/logout` | Revoke the caller's session |
+| `GET` | `/auth/me` | Current user |
+| `GET`, `POST` | `/users` | List or create accounts (admin only) |
+| `PUT`, `DELETE` | `/users/{id}` | Update (admin flag, password) or delete an account (admin only) |
 | `POST` | `/email/digest` | Send the task digest email via SMTP |
 | `GET` | `/finance/summary` | MoneyMonkey balance + transactions |
 | `GET` | `/cards/summary` | PayPinga card tracker summary |

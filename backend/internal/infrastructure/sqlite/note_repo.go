@@ -21,6 +21,7 @@ func NewNoteRepo(db *sqlx.DB) *NoteRepo { return &NoteRepo{db: db} }
 
 type noteRow struct {
 	ID        string    `db:"id"`
+	UserID    *string   `db:"user_id"`
 	Title     string    `db:"title"`
 	Content   string    `db:"content"`
 	Blocks    string    `db:"blocks"`
@@ -257,7 +258,8 @@ func (r *NoteRepo) SetProperties(ctx context.Context, noteID string, props []not
 	}
 	defer tx.Rollback()
 
-	res, err := tx.ExecContext(ctx, `UPDATE notes SET updated_at = ? WHERE id = ?`, time.Now(), noteID)
+	filter, args := ownerFilter(ctx, "")
+	res, err := tx.ExecContext(ctx, `UPDATE notes SET updated_at = ? WHERE id = ?`+filter, append([]any{time.Now(), noteID}, args...)...)
 	if err != nil {
 		return fmt.Errorf("touch note: %w", err)
 	}
@@ -292,10 +294,12 @@ func (r *NoteRepo) SetProperties(ctx context.Context, noteID string, props []not
 // FindNoteIDByProperty returns the id of the first note holding the exact
 // property value, or "" when none does. value is the JSON-encoded stored form.
 func (r *NoteRepo) FindNoteIDByProperty(ctx context.Context, key, value string) (string, error) {
+	filter, args := ownerFilter(ctx, "n")
 	var noteID string
 	err := r.db.GetContext(ctx, &noteID,
-		`SELECT note_id FROM note_properties WHERE key = ? AND value = ? ORDER BY note_id LIMIT 1`,
-		key, value)
+		`SELECT p.note_id FROM note_properties p JOIN notes n ON n.id = p.note_id
+		 WHERE p.key = ? AND p.value = ?`+filter+` ORDER BY p.note_id LIMIT 1`,
+		append([]any{key, value}, args...)...)
 	if err == sql.ErrNoRows {
 		return "", nil
 	}
@@ -312,6 +316,7 @@ func (r *NoteRepo) toNote(ctx context.Context, row noteRow) (note.Note, error) {
 	}
 	return note.Note{
 		ID:        row.ID,
+		UserID:    row.UserID,
 		Title:     row.Title,
 		Content:   row.Content,
 		Blocks:    row.Blocks,
@@ -342,12 +347,13 @@ func (r *NoteRepo) attachProperties(ctx context.Context, notes []note.Note) erro
 }
 
 func (r *NoteRepo) FindAll(ctx context.Context, folderID *string) ([]note.Note, error) {
+	filter, args := ownerFilter(ctx, "")
 	rows := make([]noteRow, 0)
 	var err error
 	if folderID == nil {
-		err = r.db.SelectContext(ctx, &rows, `SELECT id,title,content,blocks,status,folder_id,created_at,updated_at FROM notes ORDER BY updated_at DESC`)
+		err = r.db.SelectContext(ctx, &rows, `SELECT id,user_id,title,content,blocks,status,folder_id,created_at,updated_at FROM notes WHERE 1=1`+filter+` ORDER BY updated_at DESC`, args...)
 	} else {
-		err = r.db.SelectContext(ctx, &rows, `SELECT id,title,content,blocks,status,folder_id,created_at,updated_at FROM notes WHERE folder_id = ? ORDER BY updated_at DESC`, *folderID)
+		err = r.db.SelectContext(ctx, &rows, `SELECT id,user_id,title,content,blocks,status,folder_id,created_at,updated_at FROM notes WHERE folder_id = ?`+filter+` ORDER BY updated_at DESC`, append([]any{*folderID}, args...)...)
 	}
 	if err != nil {
 		return nil, err
@@ -392,8 +398,10 @@ func (r *NoteRepo) FindLegacyBlocks(ctx context.Context) ([]note.Note, error) {
 }
 
 func (r *NoteRepo) FindByID(ctx context.Context, id string) (*note.Note, error) {
+	filter, args := ownerFilter(ctx, "")
 	var row noteRow
-	err := r.db.GetContext(ctx, &row, `SELECT id,title,content,blocks,status,folder_id,created_at,updated_at FROM notes WHERE id = ?`, id)
+	err := r.db.GetContext(ctx, &row, `SELECT id,user_id,title,content,blocks,status,folder_id,created_at,updated_at FROM notes WHERE id = ?`+filter,
+		append([]any{id}, args...)...)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -416,14 +424,15 @@ func (r *NoteRepo) Search(ctx context.Context, query string) ([]note.Note, error
 	if len(query) > 500 {
 		query = query[:500]
 	}
+	filter, args := ownerFilter(ctx, "n")
 	rows := make([]noteRow, 0)
 	err := r.db.SelectContext(ctx, &rows, `
-		SELECT n.id, n.title, n.content, n.blocks, n.status, n.folder_id, n.created_at, n.updated_at
+		SELECT n.id, n.user_id, n.title, n.content, n.blocks, n.status, n.folder_id, n.created_at, n.updated_at
 		FROM notes n
 		JOIN notes_fts ON notes_fts.rowid = n.rowid
-		WHERE notes_fts MATCH ?
+		WHERE notes_fts MATCH ?`+filter+`
 		ORDER BY rank
-	`, query+"*")
+	`, append([]any{query + "*"}, args...)...)
 	if err != nil {
 		// FTS syntax errors are user input errors, not server faults.
 		return []note.Note{}, nil
@@ -456,9 +465,10 @@ func (r *NoteRepo) Create(ctx context.Context, n *note.Note) error {
 	now := time.Now()
 	n.CreatedAt = now
 	n.UpdatedAt = now
+	n.UserID = ownerID(ctx)
 	_, err := r.db.ExecContext(ctx,
-		`INSERT INTO notes (id,title,content,blocks,status,folder_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?,?)`,
-		n.ID, n.Title, n.Content, n.Blocks, n.Status, n.FolderID, n.CreatedAt, n.UpdatedAt,
+		`INSERT INTO notes (id,title,content,blocks,status,folder_id,created_at,updated_at,user_id) VALUES (?,?,?,?,?,?,?,?,?)`,
+		n.ID, n.Title, n.Content, n.Blocks, n.Status, n.FolderID, n.CreatedAt, n.UpdatedAt, ownerID(ctx),
 	)
 	if err != nil {
 		return err
@@ -478,9 +488,10 @@ func (r *NoteRepo) Update(ctx context.Context, n *note.Note) error {
 		n.Content = content
 	}
 	n.UpdatedAt = time.Now()
+	filter, args := ownerFilter(ctx, "")
 	_, err := r.db.ExecContext(ctx,
-		`UPDATE notes SET title=?,content=?,blocks=?,status=?,folder_id=?,updated_at=? WHERE id=?`,
-		n.Title, n.Content, n.Blocks, n.Status, n.FolderID, n.UpdatedAt, n.ID,
+		`UPDATE notes SET title=?,content=?,blocks=?,status=?,folder_id=?,updated_at=? WHERE id=?`+filter,
+		append([]any{n.Title, n.Content, n.Blocks, n.Status, n.FolderID, n.UpdatedAt, n.ID}, args...)...,
 	)
 	if err != nil {
 		return err
@@ -533,9 +544,11 @@ func (r *NoteRepo) storeLinksWith(ctx context.Context, q sqlx.ExtContext, noteID
 		return fmt.Errorf("clear links: %w", err)
 	}
 	titles := extractLinks(blocks)
+	filter, args := ownerFilter(ctx, "")
 	for _, title := range titles {
 		var targetID string
-		err := sqlx.GetContext(ctx, q, &targetID, `SELECT id FROM notes WHERE title = ? LIMIT 1`, title)
+		err := sqlx.GetContext(ctx, q, &targetID, `SELECT id FROM notes WHERE title = ?`+filter+` LIMIT 1`,
+			append([]any{title}, args...)...)
 		if err == sql.ErrNoRows {
 			continue
 		}
@@ -555,8 +568,13 @@ func (r *NoteRepo) storeLinksWith(ctx context.Context, q sqlx.ExtContext, noteID
 // FindAllLinks returns every stored note-to-note link, used to build the
 // notes graph.
 func (r *NoteRepo) FindAllLinks(ctx context.Context) ([]note.Link, error) {
+	filter, args := ownerFilter(ctx, "n")
 	links := make([]note.Link, 0)
-	err := r.db.SelectContext(ctx, &links, `SELECT note_id, target_note_id FROM note_links`)
+	err := r.db.SelectContext(ctx, &links, `
+		SELECT l.note_id, l.target_note_id
+		FROM note_links l
+		JOIN notes n ON n.id = l.note_id
+		WHERE 1=1`+filter, args...)
 	return links, err
 }
 
@@ -572,10 +590,12 @@ type backlinkRow struct {
 // links written before their target existed, which storeLinks drops at write
 // time. Deduped by note id with resolved winning; self-references excluded.
 func (r *NoteRepo) FindBacklinks(ctx context.Context, noteID string) ([]note.Backlink, error) {
+	filter, args := ownerFilter(ctx, "")
 	var target struct {
 		Title string `db:"title"`
 	}
-	err := r.db.GetContext(ctx, &target, `SELECT title FROM notes WHERE id = ?`, noteID)
+	err := r.db.GetContext(ctx, &target, `SELECT title FROM notes WHERE id = ?`+filter,
+		append([]any{noteID}, args...)...)
 	if err == sql.ErrNoRows {
 		return nil, nil
 	}
@@ -586,14 +606,15 @@ func (r *NoteRepo) FindBacklinks(ctx context.Context, noteID string) ([]note.Bac
 	backlinks := make([]note.Backlink, 0)
 	seen := make(map[string]struct{})
 
+	resolvedFilter, resolvedArgs := ownerFilter(ctx, "n")
 	resolved := make([]backlinkRow, 0)
 	if err := r.db.SelectContext(ctx, &resolved, `
 		SELECT l.note_id, n.title, n.content
 		FROM note_links l
 		JOIN notes n ON n.id = l.note_id
-		WHERE l.target_note_id = ?
+		WHERE l.target_note_id = ?`+resolvedFilter+`
 		ORDER BY n.title COLLATE NOCASE
-	`, noteID); err != nil {
+	`, append([]any{noteID}, resolvedArgs...)...); err != nil {
 		return nil, fmt.Errorf("load resolved backlinks: %w", err)
 	}
 	for _, row := range resolved {
@@ -614,9 +635,9 @@ func (r *NoteRepo) FindBacklinks(ctx context.Context, noteID string) ([]note.Bac
 	if err := r.db.SelectContext(ctx, &mentions, `
 		SELECT id AS note_id, title, content
 		FROM notes
-		WHERE id != ?
+		WHERE id != ?`+filter+`
 		ORDER BY title COLLATE NOCASE
-	`, noteID); err != nil {
+	`, append([]any{noteID}, args...)...); err != nil {
 		return nil, fmt.Errorf("load backlink mentions: %w", err)
 	}
 	needle := mentionNeedle(target.Title)
@@ -658,7 +679,8 @@ func (r *NoteRepo) Graph(ctx context.Context) (*note.Graph, error) {
 		ID    string `db:"id"`
 		Title string `db:"title"`
 	}, 0)
-	if err := r.db.SelectContext(ctx, &noteRows, `SELECT id, title FROM notes`); err != nil {
+	filter, args := ownerFilter(ctx, "")
+	if err := r.db.SelectContext(ctx, &noteRows, `SELECT id, title FROM notes WHERE 1=1`+filter, args...); err != nil {
 		return nil, fmt.Errorf("load notes for graph: %w", err)
 	}
 	for _, row := range noteRows {
@@ -683,7 +705,7 @@ func (r *NoteRepo) Graph(ctx context.Context) (*note.Graph, error) {
 
 	taskRows := make([]graphEntityRow, 0)
 	if err := r.db.SelectContext(ctx, &taskRows,
-		`SELECT id, title AS label, note_id FROM tasks WHERE note_id IS NOT NULL`,
+		`SELECT id, title AS label, note_id FROM tasks WHERE note_id IS NOT NULL`+filter, args...,
 	); err != nil {
 		return nil, fmt.Errorf("load tasks for graph: %w", err)
 	}
@@ -702,7 +724,7 @@ func (r *NoteRepo) Graph(ctx context.Context) (*note.Graph, error) {
 
 	projectRows := make([]graphEntityRow, 0)
 	if err := r.db.SelectContext(ctx, &projectRows,
-		`SELECT id, name AS label, note_id FROM projects WHERE note_id IS NOT NULL`,
+		`SELECT id, name AS label, note_id FROM projects WHERE note_id IS NOT NULL`+filter, args...,
 	); err != nil {
 		return nil, fmt.Errorf("load projects for graph: %w", err)
 	}
@@ -723,7 +745,9 @@ func (r *NoteRepo) Graph(ctx context.Context) (*note.Graph, error) {
 }
 
 func (r *NoteRepo) Delete(ctx context.Context, id string) error {
-	_, err := r.db.ExecContext(ctx, `DELETE FROM notes WHERE id = ?`, id)
+	filter, args := ownerFilter(ctx, "")
+	_, err := r.db.ExecContext(ctx, `DELETE FROM notes WHERE id = ?`+filter,
+		append([]any{id}, args...)...)
 	return err
 }
 
@@ -738,8 +762,9 @@ type noteEmbeddingRow struct {
 }
 
 func (r *NoteRepo) FindAllEmbeddings(ctx context.Context) ([]note.EmbeddingRecord, error) {
+	filter, args := ownerFilter(ctx, "")
 	rows := make([]noteEmbeddingRow, 0)
-	if err := r.db.SelectContext(ctx, &rows, `SELECT id, embedding FROM notes WHERE embedding != ''`); err != nil {
+	if err := r.db.SelectContext(ctx, &rows, `SELECT id, embedding FROM notes WHERE embedding != ''`+filter, args...); err != nil {
 		return nil, err
 	}
 	result := make([]note.EmbeddingRecord, len(rows))

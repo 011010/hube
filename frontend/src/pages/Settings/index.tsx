@@ -4,6 +4,7 @@ import { http, API_BASE, TOKEN_KEY } from '../../services/api'
 import { useSettings, useUpdateSettings } from '../../hooks/useSettings'
 import type { Settings, SettingsUpdatePayload } from '../../hooks/useSettings'
 import { useTheme } from '../../contexts/ThemeContext'
+import { useAuth } from '../../contexts/AuthContext'
 import { Check, Moon, Sun, Monitor } from 'lucide-react'
 import { PageHeader } from '../../components/molecules/PageHeader'
 import { Input } from '../../components/atoms/Input'
@@ -173,6 +174,8 @@ export function SettingsPage() {
   const { data, isLoading } = useSettings()
   const update = useUpdateSettings()
   const { mode, theme, setMode, setTheme } = useTheme()
+  const { user } = useAuth()
+  const isAdmin = user?.is_admin === true
   const [form, setForm] = useState<Settings | null>(null)
   const [saved, setSaved] = useState(false)
   // New key values typed by the user. The server never returns key values, so
@@ -305,6 +308,8 @@ export function SettingsPage() {
       </Section>
 
       <Section title="Integrations">
+        {isAdmin ? (
+          <>
         <p className="text-xs text-text-muted mb-5">
           Changes are stored in the database. Restart the server to apply new credentials to active clients.
         </p>
@@ -374,6 +379,12 @@ export function SettingsPage() {
             />
           </Field>
         </div>
+          </>
+        ) : (
+          <p className="text-xs text-text-muted">
+            Integrations are managed by the hub administrator.
+          </p>
+        )}
       </Section>
 
       <EmailSection />

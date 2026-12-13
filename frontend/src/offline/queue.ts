@@ -162,6 +162,14 @@ export function getQueue(): Promise<QueueEntry[]> {
   return serialize(readQueue)
 }
 
+// clearQueue drops every queued mutation. It runs on logout: the next user on
+// the device must not replay the previous user's writes.
+export function clearQueue(): Promise<void> {
+  return serialize(async () => {
+    await writeQueue([])
+  })
+}
+
 export function updateEntry(id: string, patch: Partial<QueueEntry>): Promise<void> {
   return serialize(async () => {
     const entries = await readQueue()

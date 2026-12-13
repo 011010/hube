@@ -669,6 +669,20 @@ body {
   padding-top: env(safe-area-inset-top);
 }
 
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* iOS Safari zooms into a focused field whose text is under 16px and then
+   leaves the page zoomed. Keep form controls at 16px on phones. */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='range']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 /* ── Animation keyframes ── */
 @keyframes fadeIn {
   from { opacity: 0; }

@@ -54,6 +54,15 @@ func (f *fakeRepo) Seed(_ context.Context, key, value string) error {
 	return nil
 }
 
+func (f *fakeRepo) GetUserAll(_ context.Context, _ string) (map[string]string, error) {
+	return map[string]string{}, nil
+}
+
+func (f *fakeRepo) SetUser(_ context.Context, _, key, value string) error {
+	f.values[key] = value
+	return nil
+}
+
 func TestGetAllMasksSensitiveValues(t *testing.T) {
 	repo := newFakeRepo(map[string]string{
 		"integration.monkeyapi_key": "sk-real-secret",
