@@ -3,11 +3,11 @@ import { BrowserRouter, Routes, Route } from 'react-router-dom'
 import { QueryClient, useQueryClient } from '@tanstack/react-query'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import axios from 'axios'
-import { Menu } from 'lucide-react'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { AuthGate } from './components/organisms/AuthGate'
 import { Sidebar } from './components/organisms/Sidebar'
+import { BottomNav } from './components/molecules/BottomNav'
 import { HubeLogo } from './components/atoms/HubeLogo'
 import { DashboardPage } from './pages/Dashboard'
 import { LauncherPage } from './pages/Launcher'
@@ -112,20 +112,11 @@ function AppContent() {
         <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
         <div className="flex flex-1 flex-col overflow-hidden">
           <OfflineIndicator />
-          {/* Mobile top bar */}
-          <div className="pt-safe flex items-center gap-3 px-4 py-3 border-b border-border md:hidden">
-            <button
-              type="button"
-              onClick={() => setIsSidebarOpen(true)}
-              className="p-3 -m-3 text-text-secondary hover:text-text-primary transition-colors"
-              aria-label="Open menu"
-            >
-              <Menu size={22} />
-            </button>
-            <div className="flex items-center gap-2.5">
-              <HubeLogo size={20} />
-              <span className="text-lg font-semibold tracking-tight text-text-primary">hube</span>
-            </div>
+          {/* Mobile top bar: brand only; primary navigation lives in the
+              bottom bar, so there is no hamburger here. */}
+          <div className="pt-safe flex items-center gap-2.5 px-4 py-3 border-b border-border md:hidden">
+            <HubeLogo size={20} />
+            <span className="text-lg font-semibold tracking-tight text-text-primary">hube</span>
           </div>
           <main className="flex-1 overflow-y-auto overscroll-contain animate-fadeIn">
           <RouteErrorBoundary>
@@ -145,6 +136,7 @@ function AppContent() {
           </Routes>
           </RouteErrorBoundary>
           </main>
+          <BottomNav onMore={() => setIsSidebarOpen(true)} />
           {shouldRegisterServiceWorker() && <PwaUpdatePrompt />}
         </div>
       </div>
