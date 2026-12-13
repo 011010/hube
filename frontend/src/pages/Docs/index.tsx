@@ -75,7 +75,7 @@ export function DocsPage() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-30 w-48 shrink-0 border-r border-border bg-surface-base overflow-y-auto py-6 px-3 transition-transform duration-200 ease-out md:static md:z-auto md:translate-x-0 md:sticky md:top-0 md:h-screen ${
+        className={`fixed inset-y-0 left-0 z-30 w-48 shrink-0 border-r border-border bg-surface-base overflow-y-auto py-6 px-3 transition-transform duration-200 ease-out md:static md:z-auto md:translate-x-0 md:sticky md:top-0 md:h-dvh ${
           panelOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >

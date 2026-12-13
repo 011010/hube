@@ -125,7 +125,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
         )}
 
         {/* Bottom navigation (collapse-ready wrapper) */}
-        <div className="px-3 py-3 border-t border-border space-y-0.5">
+        <div className="pb-safe px-3 py-3 border-t border-border space-y-0.5">
           {bottomNav.map(({ to, label, icon: Icon }) => (
             <NavLink key={to} to={to} className={navItemClass} onClick={onClose}>
               <Icon size={18} className="shrink-0" />

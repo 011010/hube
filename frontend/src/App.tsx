@@ -108,7 +108,7 @@ function AppContent() {
 
   return (
     <BrowserRouter>
-      <div className="flex h-screen overflow-hidden bg-surface-base">
+      <div className="flex h-dvh overflow-hidden bg-surface-base">
         <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
         <div className="flex flex-1 flex-col overflow-hidden">
           <OfflineIndicator />
@@ -117,7 +117,7 @@ function AppContent() {
             <button
               type="button"
               onClick={() => setIsSidebarOpen(true)}
-              className="text-text-secondary hover:text-text-primary transition-colors"
+              className="p-3 -m-3 text-text-secondary hover:text-text-primary transition-colors"
               aria-label="Open menu"
             >
               <Menu size={22} />
@@ -127,7 +127,7 @@ function AppContent() {
               <span className="text-lg font-semibold tracking-tight text-text-primary">hube</span>
             </div>
           </div>
-          <main className="flex-1 overflow-y-auto animate-fadeIn">
+          <main className="flex-1 overflow-y-auto overscroll-contain animate-fadeIn">
           <RouteErrorBoundary>
           <Routes>
             <Route path="/" element={<DashboardPage />} />

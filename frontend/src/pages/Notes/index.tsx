@@ -302,7 +302,7 @@ export function NotesPage() {
   const layout = activeView ? activeView.layout : view
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-full overflow-hidden">
       {/* Notes panel backdrop (mobile only) */}
       {panelOpen && (
         <div
@@ -322,7 +322,7 @@ export function NotesPage() {
           <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">Notes</span>
           <button
             onClick={handleNewNote}
-            className="text-text-muted hover:text-accent transition-colors"
+            className="p-2 -m-2 text-text-muted hover:text-accent transition-colors"
             title="New note"
           >
             <Plus size={16} />
@@ -376,7 +376,7 @@ export function NotesPage() {
             <span className="text-xs text-text-muted uppercase tracking-wider">Folders</span>
             <button
               onClick={() => setShowNewFolder((v) => !v)}
-              className="text-text-muted hover:text-text-secondary transition-colors"
+              className="p-2 -m-2 text-text-muted hover:text-text-secondary transition-colors"
             >
               <Plus size={14} />
             </button>
@@ -430,7 +430,7 @@ export function NotesPage() {
           title={headerTitle}
           description={`${displayNotes.length} note${displayNotes.length === 1 ? '' : 's'}`}
           actions={
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <IconButton
                 icon={<PanelLeft size={16} />}
                 aria-label="Toggle notes panel"

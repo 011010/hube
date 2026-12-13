@@ -78,7 +78,7 @@ export function AuthGate() {
   const hasUsers = status?.has_users === true
 
   return (
-    <div className="flex h-screen items-center justify-center bg-surface-base px-4">
+    <div className="flex min-h-dvh items-center justify-center bg-surface-base px-4">
       <div className="w-full max-w-sm bg-surface-elevated border border-border rounded-2xl p-8">
         <div className="flex flex-col items-center mb-8">
           <HubeLogo size={40} />
