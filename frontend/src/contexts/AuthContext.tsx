@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react'
+import axios from 'axios'
 import { useQueryClient } from '@tanstack/react-query'
 import { http, TOKEN_KEY } from '../services/api'
 import { idbStorage } from '../offline/storage'
@@ -14,12 +15,17 @@ export interface AuthUser {
   legacy?: boolean
 }
 
+// Outcomes let the gate explain what went wrong instead of a generic error.
+export type LoginOutcome = 'ok' | 'invalid' | 'unreachable'
+export type RegisterOutcome = 'ok' | 'closed' | 'invalid' | 'unreachable'
+
 interface AuthContextValue {
   token: string | null
   user: AuthUser | null
   isAuthenticated: boolean
   login: (token: string) => Promise<boolean>
-  loginWithCredentials: (username: string, password: string) => Promise<boolean>
+  loginWithCredentials: (username: string, password: string) => Promise<LoginOutcome>
+  register: (username: string, password: string) => Promise<RegisterOutcome>
   logout: () => Promise<void>
 }
 
@@ -73,21 +79,51 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   // Username/password login. The server returns a session token, stored
   // exactly like the static one so the rest of the app is unchanged.
-  async function loginWithCredentials(username: string, password: string): Promise<boolean> {
+  async function loginWithCredentials(username: string, password: string): Promise<LoginOutcome> {
     const name = username.trim()
-    if (!name || !password) return false
+    if (!name || !password) return 'invalid'
     try {
       const { data } = await http.post<{ token: string; user: AuthUser }>('/auth/login', {
         username: name,
         password,
       })
-      localStorage.setItem(TOKEN_KEY, data.token)
-      setToken(data.token)
-      setUser(data.user)
-      return true
-    } catch {
-      return false
+      acceptSession(data.token, data.user)
+      return 'ok'
+    } catch (error) {
+      // 401 = wrong credentials; anything else (no response, 5xx) is a
+      // connectivity problem the user can retry.
+      return axios.isAxiosError(error) && error.response?.status === 401 ? 'invalid' : 'unreachable'
     }
+  }
+
+  // Creates the first account (or any account when registration is open).
+  async function register(username: string, password: string): Promise<RegisterOutcome> {
+    const name = username.trim()
+    if (!name || !password) return 'invalid'
+    try {
+      const { data } = await http.post<{ token: string; user: AuthUser }>('/auth/register', {
+        username: name,
+        password,
+      })
+      acceptSession(data.token, data.user)
+      return 'ok'
+    } catch (error) {
+      if (!axios.isAxiosError(error) || !error.response) return 'unreachable'
+      switch (error.response.status) {
+        case 409:
+          return 'closed'
+        case 400:
+          return 'invalid'
+        default:
+          return 'unreachable'
+      }
+    }
+  }
+
+  function acceptSession(nextToken: string, nextUser: AuthUser) {
+    localStorage.setItem(TOKEN_KEY, nextToken)
+    setToken(nextToken)
+    setUser(nextUser)
   }
 
   // Drop every cached API response and queued write on the way out: the
@@ -105,7 +141,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ token, user, isAuthenticated: token !== null, login, loginWithCredentials, logout }}
+      value={{ token, user, isAuthenticated: token !== null, login, loginWithCredentials, register, logout }}
     >
       {children}
     </AuthContext.Provider>

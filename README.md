@@ -67,8 +67,8 @@ The web container exposes port `80`. The API is internal (only accessible by the
 | Variable | Default | Description |
 |---|---|---|
 | `HUBE_API_TOKEN` | — | Optional static admin bearer token for single-token mode (CLI, curl, existing deployments). When unset, only account sessions authenticate. Generate with `openssl rand -hex 32` |
-| `HUBE_ADMIN_USER` | `admin` | Username of the bootstrap account created on first boot |
-| `HUBE_ADMIN_PASSWORD` | random, logged once | Password of the bootstrap admin; set it to choose your own |
+| `HUBE_ADMIN_USER` | `admin` | Username of the bootstrap account, created only when `HUBE_ADMIN_USER` or `HUBE_ADMIN_PASSWORD` is set. Otherwise the first account registered in the UI becomes the admin |
+| `HUBE_ADMIN_PASSWORD` | random, logged once | Password of the bootstrap admin |
 | `HUBE_ALLOW_REGISTRATION` | unset | Set to `1` to let anyone register an account after the first user exists |
 | `PORT` | `8080` | API listen port |
 | `DB_PATH` | `./hube.db` | SQLite database path |

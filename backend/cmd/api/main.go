@@ -86,11 +86,19 @@ func main() {
 	userRepo := sqlite.NewUserRepo(db)
 	sessionRepo := sqlite.NewSessionRepo(db)
 	userSvc := appuser.NewService(userRepo, sessionRepo, os.Getenv("HUBE_ALLOW_REGISTRATION") == "1")
-	if err := bootstrapAdmin(ctx, userSvc); err != nil {
-		log.Fatalf("bootstrap admin: %v", err)
+	// Bootstrap an admin only when the operator asked for one. Otherwise the
+	// first account registered through the UI becomes the admin.
+	if os.Getenv("HUBE_ADMIN_PASSWORD") != "" || os.Getenv("HUBE_ADMIN_USER") != "" {
+		if err := bootstrapAdmin(ctx, userSvc); err != nil {
+			log.Fatalf("bootstrap admin: %v", err)
+		}
+	} else if n, err := userRepo.Count(ctx); err == nil && n == 0 {
+		log.Println("no admin yet: the first account registered in the UI becomes the admin")
 	}
 	// The legacy HUBE_API_TOKEN stands for the bootstrap admin so single-token
 	// deployments keep seeing the same data after ownership was introduced.
+	// Without an admin it keeps its synthetic identity and still sees
+	// unowned rows (see ownerFilter).
 	legacyUserID := ""
 	if users, err := userSvc.List(ctx); err == nil {
 		for _, u := range users {

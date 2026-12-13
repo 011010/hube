@@ -160,6 +160,32 @@ func TestUsers_AdminOnlyAndCRUD(t *testing.T) {
 	resp.Body.Close()
 }
 
+func TestAuth_Status(t *testing.T) {
+	srv := newTestServer(t)
+
+	// Empty instance: the login screen may offer "create the first account".
+	req, err := http.NewRequest(http.MethodGet, srv.URL+"/api/v1/auth/status", nil) //nolint:noctx
+	require.NoError(t, err)
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	var status map[string]bool
+	mustDecode(t, resp, &status)
+	assert.False(t, status["has_users"])
+	assert.True(t, status["registration_open"])
+
+	// After the first account registration is closed (allowPublic is false).
+	registerUser(t, srv.URL, "husari", "long enough")
+	req, err = http.NewRequest(http.MethodGet, srv.URL+"/api/v1/auth/status", nil) //nolint:noctx
+	require.NoError(t, err)
+	resp, err = http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, resp.StatusCode)
+	mustDecode(t, resp, &status)
+	assert.True(t, status["has_users"])
+	assert.False(t, status["registration_open"])
+}
+
 func TestAuth_RegisterValidation(t *testing.T) {
 	srv := newTestServer(t)
 

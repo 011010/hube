@@ -1,15 +1,31 @@
 // @vitest-environment jsdom
 import 'fake-indexeddb/auto'
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { QUEUE_KEY, enqueueMutation, updateEntry } from '../../offline/queue'
 import { idbStorage } from '../../offline/storage'
+import { AuthProvider } from '../../contexts/AuthContext'
+import { TOKEN_KEY } from '../../services/api'
 import { Sidebar } from './Sidebar'
 
 ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+// This jsdom build does not expose localStorage; AuthProvider reads it.
+const localValues = new Map<string, string>()
+const memoryLocalStorage = {
+  getItem: (key: string) => localValues.get(key) ?? null,
+  setItem: (key: string, value: string) => {
+    localValues.set(key, String(value))
+  },
+  removeItem: (key: string) => {
+    localValues.delete(key)
+  },
+  clear: () => localValues.clear(),
+}
 
 function trigger(container: HTMLElement): HTMLButtonElement | null {
   return (
@@ -30,6 +46,7 @@ describe('Sidebar pending-changes trigger', () => {
   let container: HTMLDivElement | null = null
 
   beforeEach(async () => {
+    vi.stubGlobal('localStorage', memoryLocalStorage)
     await idbStorage.removeItem(QUEUE_KEY)
   })
 
@@ -41,6 +58,8 @@ describe('Sidebar pending-changes trigger', () => {
     container?.remove()
     container = null
     document.body.innerHTML = ''
+    localValues.clear()
+    vi.unstubAllGlobals()
   })
 
   async function render() {
@@ -49,9 +68,13 @@ describe('Sidebar pending-changes trigger', () => {
     root = createRoot(container)
     await act(async () => {
       root!.render(
-        <MemoryRouter>
-          <Sidebar />
-        </MemoryRouter>,
+        <QueryClientProvider client={new QueryClient()}>
+          <AuthProvider>
+            <MemoryRouter>
+              <Sidebar />
+            </MemoryRouter>
+          </AuthProvider>
+        </QueryClientProvider>,
       )
     })
     await act(async () => {
@@ -100,5 +123,20 @@ describe('Sidebar pending-changes trigger', () => {
     expect(button).not.toBeNull()
     expect(badgeText(button!)).toBe('1')
     expect(button!.title).toContain('1 failed')
+  })
+
+  it('signs out and drops the stored token', async () => {
+    localStorage.setItem(TOKEN_KEY, 'secret-token')
+    const container = await render()
+
+    const signOut = Array.from(container.querySelectorAll('button')).find(button =>
+      button.textContent?.includes('Sign out'),
+    )
+    expect(signOut).toBeDefined()
+
+    await act(async () => {
+      signOut!.click()
+    })
+    expect(localStorage.getItem(TOKEN_KEY)).toBeNull()
   })
 })

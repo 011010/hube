@@ -43,8 +43,9 @@ func FromContext(ctx context.Context) *Identity {
 // two auth endpoints that hand out the first session.
 var publicPaths = map[string]bool{
 	"/health":               true,
-	"/api/v1/auth/register": true,
-	"/api/v1/auth/login":    true,
+	"/api/v1/auth/status":    true,
+	"/api/v1/auth/register":  true,
+	"/api/v1/auth/login":     true,
 }
 
 // Auth returns middleware that requires an "Authorization: Bearer <token>"

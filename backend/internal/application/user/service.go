@@ -208,6 +208,22 @@ func (s *Service) DeleteAsAdmin(ctx context.Context, id, callerID string) error 
 	return s.users.Delete(ctx, id)
 }
 
+// Status tells the login screen what to offer: creating the first account is
+// only possible on an empty instance, and further registration only when the
+// operator opened it.
+type Status struct {
+	HasUsers         bool `json:"has_users"`
+	RegistrationOpen bool `json:"registration_open"`
+}
+
+func (s *Service) Status(ctx context.Context) (Status, error) {
+	count, err := s.users.Count(ctx)
+	if err != nil {
+		return Status{}, err
+	}
+	return Status{HasUsers: count > 0, RegistrationOpen: count == 0 || s.allowPublic}, nil
+}
+
 func (s *Service) issueSession(ctx context.Context, u *domain.User) (*LoginResult, error) {
 	token, hash, err := domain.NewSessionToken()
 	if err != nil {

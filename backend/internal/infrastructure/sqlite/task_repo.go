@@ -28,16 +28,21 @@ func ownerID(ctx context.Context) *string {
 
 // ownerFilter returns the SQL fragment and args that restrict a query to the
 // caller's rows. System mode (no identity in the context) applies no filter.
+// The legacy token also sees unowned rows (user_id NULL): they predate
+// accounts, and single-token mode must keep showing them.
 func ownerFilter(ctx context.Context, alias string) (string, []any) {
-	id := identity.ID(ctx)
-	if id == "" {
+	u, ok := identity.UserFrom(ctx)
+	if !ok || u.ID == "" {
 		return "", nil
 	}
 	prefix := ""
 	if alias != "" {
 		prefix = alias + "."
 	}
-	return " AND " + prefix + "user_id = ?", []any{id}
+	if u.Legacy {
+		return " AND (" + prefix + "user_id = ? OR " + prefix + "user_id IS NULL)", []any{u.ID}
+	}
+	return " AND " + prefix + "user_id = ?", []any{u.ID}
 }
 
 // canonicalizeDates reduces each task's due date to the bare calendar day the

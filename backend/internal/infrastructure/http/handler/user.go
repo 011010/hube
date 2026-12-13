@@ -18,11 +18,21 @@ func NewUserHandler(svc *appuser.Service) *UserHandler { return &UserHandler{svc
 // AuthRoutes are the public auth endpoints plus the authenticated me/logout.
 func (h *UserHandler) AuthRoutes() func(r chi.Router) {
 	return func(r chi.Router) {
+		r.Get("/status", h.status)
 		r.Post("/register", h.register)
 		r.Post("/login", h.login)
 		r.Post("/logout", h.logout)
 		r.Get("/me", h.me)
 	}
+}
+
+func (h *UserHandler) status(w http.ResponseWriter, r *http.Request) {
+	status, err := h.svc.Status(r.Context())
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, status)
 }
 
 // AdminRoutes manage accounts; the router mounts them behind RequireAdmin.

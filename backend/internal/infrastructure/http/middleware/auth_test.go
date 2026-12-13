@@ -48,6 +48,7 @@ func TestAuth(t *testing.T) {
 		{"health endpoint is open", http.MethodGet, "/health", "", http.StatusOK},
 		{"register is public", http.MethodPost, "/api/v1/auth/register", "", http.StatusOK},
 		{"login is public", http.MethodPost, "/api/v1/auth/login", "", http.StatusOK},
+		{"status is public", http.MethodGet, "/api/v1/auth/status", "", http.StatusOK},
 		{"logout still requires a token", http.MethodPost, "/api/v1/auth/logout", "", http.StatusUnauthorized},
 		{"options preflight is open", http.MethodOptions, "/api/v1/tasks", "", http.StatusOK},
 	}

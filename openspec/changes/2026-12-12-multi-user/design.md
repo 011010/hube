@@ -152,10 +152,11 @@ system component and is not scoped.
 ## Migration and compatibility
 
 `016` creates the tables; `017` adds columns, backfills to the bootstrap admin
-and creates indexes. The bootstrap admin is created at startup: if `users` is
-empty, the API creates `admin` with `HUBE_ADMIN_PASSWORD` (or a random password
-logged once when unset). Existing deployments therefore keep all data and
-keep authenticating with `HUBE_API_TOKEN` (as admin) without any manual step.
+and creates indexes. When `HUBE_ADMIN_USER`/`HUBE_ADMIN_PASSWORD` are set and
+`users` is empty, the API creates that admin at startup and adopts the existing
+unowned rows. Without those variables the first account registered in the UI
+becomes the admin. Existing deployments keep all data and keep authenticating
+with `HUBE_API_TOKEN` (as admin) without any manual step.
 
 ## Testing
 

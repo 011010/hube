@@ -13,11 +13,13 @@ import {
   BookOpen,
   Settings,
   CloudUpload,
+  LogOut,
 } from 'lucide-react'
 import { HubeLogo } from '../atoms/HubeLogo'
 import { Badge } from '../atoms/Badge'
 import { PendingChangesDrawer } from './PendingChangesDrawer'
 import { useOfflineQueue } from '../../hooks/useOfflineQueue'
+import { useAuth } from '../../contexts/AuthContext'
 import type { LucideIcon } from 'lucide-react'
 
 interface NavItem {
@@ -58,8 +60,14 @@ interface SidebarProps {
 export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   const [drawerOpen, setDrawerOpen] = useState(false)
   const { entries, conflicts, pendingCount } = useOfflineQueue()
+  const { user, logout } = useAuth()
   const failedCount = entries.filter(entry => entry.state === 'failed').length
   const waitingLabel = `${pendingCount} pending, ${conflicts.length} conflicts, ${failedCount} failed`
+
+  function handleLogout() {
+    onClose?.()
+    void logout()
+  }
 
   return (
     <>
@@ -124,6 +132,18 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
               <span className="truncate">{label}</span>
             </NavLink>
           ))}
+          <button
+            type="button"
+            onClick={handleLogout}
+            title={user ? `Signed in as ${user.username}` : 'Sign out'}
+            className="flex w-full items-center gap-3 px-3 py-2 rounded-lg text-sm text-text-secondary transition-all duration-150 hover:bg-surface-elevated hover:text-text-primary"
+          >
+            <LogOut size={18} className="shrink-0" />
+            <span className="flex-1 truncate text-left">Sign out</span>
+          </button>
+          {user && (
+            <p className="px-3 pt-1 text-[11px] text-text-muted truncate">{user.username}</p>
+          )}
         </div>
       </aside>
 
