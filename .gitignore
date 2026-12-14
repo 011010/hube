@@ -15,3 +15,9 @@ data/
 .atl/
 .worktrees/
 .superpowers/
+
+# local tooling state and database dumps
+.agents/
+backups/
+graphify-out/
+skills-lock.json
