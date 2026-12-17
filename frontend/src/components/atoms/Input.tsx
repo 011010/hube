@@ -26,7 +26,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           className={`w-full px-3 py-2 rounded-lg bg-(--color-surface-card) border border-(--color-border) text-(--color-text-primary) text-sm placeholder:text-(--color-text-muted) focus:outline-none focus:ring-2 focus:ring-(--color-accent)/40 transition-colors ${error ? 'border-red-500' : ''} ${className}`}
           {...props}
         />
-        {error && <p id={errorId} role="alert" className="text-xs text-red-400">{error}</p>}
+        {error && <p id={errorId} role="alert" className="text-xs text-red-700 dark:text-red-400">{error}</p>}
       </div>
     )
   }

@@ -112,6 +112,7 @@ function SortableCard<T>({
       <div
         {...attributes}
         {...listeners}
+        aria-label="Reorder card"
         className="cursor-grab active:cursor-grabbing py-1 flex justify-center text-text-muted hover:text-text-primary touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--color-accent) focus-visible:rounded"
       >
         <GripVertical size={16} />

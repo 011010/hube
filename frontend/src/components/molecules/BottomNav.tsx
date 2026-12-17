@@ -19,7 +19,7 @@ const items: { to: string; label: string; icon: LucideIcon }[] = [
 
 const itemClass = ({ isActive }: { isActive: boolean }) =>
   `flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] transition-colors ${
-    isActive ? 'text-accent font-medium' : 'text-text-secondary hover:text-text-primary'
+    isActive ? 'text-(--color-accent-hover) font-medium' : 'text-text-secondary hover:text-text-primary'
   }`
 
 // BottomNav is the mobile primary navigation. It sits in the app's flex

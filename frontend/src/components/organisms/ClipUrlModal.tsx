@@ -93,7 +93,7 @@ export function ClipUrlModal({ folderId, folderName, onClipped, onOpenExisting, 
         <p className="text-xs text-text-muted">Saves to: {folderName ?? 'All notes'}</p>
 
         {failure?.kind === 'existing' && (
-          <div role="alert" className="flex items-center gap-2 text-xs text-red-400">
+          <div role="alert" className="flex items-center gap-2 text-xs text-red-700 dark:text-red-400">
             <span>Already clipped.</span>
             <button
               type="button"
@@ -106,7 +106,7 @@ export function ClipUrlModal({ folderId, folderName, onClipped, onOpenExisting, 
         )}
 
         {failure?.kind === 'error' && (
-          <p role="alert" className="text-xs text-red-400">
+          <p role="alert" className="text-xs text-red-700 dark:text-red-400">
             {failure.message}
           </p>
         )}

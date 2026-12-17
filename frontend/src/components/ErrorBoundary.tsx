@@ -14,7 +14,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (this.state.error) {
       return (
         <div className="flex flex-col items-center justify-center h-full p-8 text-center">
-          <p className="text-red-400 text-sm font-medium mb-2">This screen crashed</p>
+          <p className="text-red-700 dark:text-red-400 text-sm font-medium mb-2">This screen crashed</p>
           <p className="text-text-muted text-xs font-mono">{this.state.error.message}</p>
           <button
             type="button"

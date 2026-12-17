@@ -66,7 +66,7 @@ export function TasksPage() {
             <button
               type="button"
               onClick={() => toggleStatus(task)}
-              className="shrink-0 text-text-muted hover:text-(--color-accent) transition-colors mt-0.5"
+              className="shrink-0 text-text-muted hover:text-(--color-accent) transition-colors mt-0.5 p-1 -m-1"
               aria-label={task.status === 'done' ? 'Mark as todo' : 'Mark as done'}
             >
               {task.status === 'done' ? (
@@ -78,7 +78,7 @@ export function TasksPage() {
             <button
               type="button"
               onClick={() => setEditTask(task)}
-              className={`text-left text-sm font-medium min-w-0 ${
+              className={`text-left text-sm font-medium min-w-0 py-0.5 ${
                 task.status === 'done'
                   ? 'line-through text-text-muted'
                   : 'text-text-secondary hover:text-text-primary'
@@ -90,7 +90,7 @@ export function TasksPage() {
           <button
             type="button"
             onClick={() => deleteTask.mutate(task.id)}
-            className="text-text-muted hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            className="text-text-muted hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1.5 -m-1.5"
             aria-label="Delete task"
           >
             <Trash2 size={14} />
@@ -168,7 +168,7 @@ export function TasksPage() {
           <button
             type="button"
             onClick={() => deleteTask.mutate(task.id)}
-            className="text-text-muted hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            className="text-text-muted hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1.5 -m-1.5"
             aria-label="Delete task"
           >
             <Trash2 size={14} />

@@ -32,9 +32,14 @@ function byUrgency(a: Task, b: Task) {
 
 function dueLabel(task: Task) {
   if (!task.due_date) return null
-  const date = new Date(task.due_date)
-  if (Number.isNaN(date.getTime())) return task.due_date.slice(0, 10)
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  // A bare day ("YYYY-MM-DD") must be built as a local date: `new Date()`
+  // would read it as UTC midnight and show the previous day west of UTC.
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(task.due_date)
+  if (!m) return task.due_date.slice(0, 10)
+  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  })
 }
 
 function TaskListSkeleton() {
@@ -98,9 +103,9 @@ export function DashboardPage() {
                     label={task.priority}
                     variant={task.priority === 'high' ? 'danger' : task.priority === 'medium' ? 'warning' : 'default'}
                   />
-                  <span className="min-w-0 flex-1 truncate text-sm text-text-secondary">{task.title}</span>
+                  <span className="min-w-0 flex-1 truncate text-sm text-text-secondary" title={task.title}>{task.title}</span>
                   {task.due_date && (
-                    <span className={`shrink-0 text-xs ${isOverdue(task) ? 'text-red-400' : 'text-text-muted'}`}>
+                    <span className={`shrink-0 text-xs ${isOverdue(task) ? 'text-red-700 dark:text-red-400' : 'text-text-muted'}`}>
                       {isOverdue(task) ? 'Overdue · ' : ''}{dueLabel(task)}
                     </span>
                   )}

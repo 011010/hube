@@ -498,7 +498,7 @@ export function NoteViewEditor({ view, knownKeys, folders, onSave, onDelete, onC
         </div>
 
         {error && (
-          <p role="alert" className="text-xs text-red-400">
+          <p role="alert" className="text-xs text-red-700 dark:text-red-400">
             {error}
           </p>
         )}

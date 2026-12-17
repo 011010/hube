@@ -478,7 +478,7 @@ export function NotesPage() {
                     New view
                   </Button>
                   {viewSaveError && (
-                    <p role="alert" className="text-xs text-red-400">
+                    <p role="alert" className="text-xs text-red-700 dark:text-red-400">
                       {noteSaveError(viewSaveError)}
                     </p>
                   )}
@@ -516,7 +516,7 @@ export function NotesPage() {
         />
 
         {saveError && (
-          <p role="alert" className="text-xs text-red-400 pb-2">
+          <p role="alert" className="text-xs text-red-700 dark:text-red-400 pb-2">
             {saveError}
           </p>
         )}

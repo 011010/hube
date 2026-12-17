@@ -116,7 +116,7 @@ function EmailSection() {
         </button>
       </div>
       {status === 'err' && (
-        <p className="text-xs text-red-400 mt-2">{errMsg}</p>
+        <p className="text-xs text-red-700 dark:text-red-400 mt-2">{errMsg}</p>
       )}
     </Section>
   )
@@ -166,7 +166,7 @@ function ExportSection() {
         {status === 'exporting' ? 'Exporting…' : 'Export data'}
       </button>
       {status === 'err' && (
-        <p className="text-xs text-red-400 mt-2">{errMsg}</p>
+        <p className="text-xs text-red-700 dark:text-red-400 mt-2">{errMsg}</p>
       )}
     </Section>
   )

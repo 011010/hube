@@ -218,9 +218,9 @@ export function AIPage() {
             <Sparkles size={18} className="text-(--color-accent)" />
           </div>
           <div>
-            <h1 className="text-base font-semibold text-text-primary">IA Playground</h1>
+            <h1 className="text-base font-semibold text-text-primary">AI Playground</h1>
             <p className="text-xs text-text-muted">
-              Acceso completo al hub — tareas, notas, proyectos, calendario
+              Full access to your hub: tasks, notes, projects, calendar
             </p>
           </div>
         </div>

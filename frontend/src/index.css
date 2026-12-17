@@ -20,7 +20,7 @@
   --color-surface-card:     oklch(22%   0.025 55);
   --color-text-primary:     oklch(92%   0.01  60);
   --color-text-secondary:   oklch(65%   0.02  55);
-  --color-text-muted:       oklch(49%   0.02  55);
+  --color-text-muted:       oklch(64%   0.02  55);
   --color-border:           oklch(28%   0.025 55);
   --color-border-subtle:    oklch(23%   0.02  55);
   --color-accent:           oklch(58.75% 0.265 296.96);
@@ -38,7 +38,7 @@ html:not(.dark) {
   --color-surface-card:     oklch(92%   0.015 55);
   --color-text-primary:     oklch(18%   0.015 60);
   --color-text-secondary:   oklch(45%   0.02  55);
-  --color-text-muted:       oklch(60%   0.02  55);
+  --color-text-muted:       oklch(45%   0.02  55);
   --color-border:           oklch(85%   0.015 55);
   --color-border-subtle:    oklch(88%   0.015 55);
   --color-accent:           oklch(58.75% 0.265 296.96);
@@ -57,7 +57,7 @@ html:not(.dark) {
   --color-surface-card:     oklch(22%   0.025 55);
   --color-text-primary:     oklch(92%   0.01  60);
   --color-text-secondary:   oklch(65%   0.02  55);
-  --color-text-muted:       oklch(49%   0.02  55);
+  --color-text-muted:       oklch(64%   0.02  55);
   --color-border:           oklch(28%   0.025 55);
   --color-border-subtle:    oklch(23%   0.02  55);
   --color-accent:           oklch(58.75% 0.265 296.96);
@@ -69,7 +69,7 @@ html:not(.dark) .theme-solaris {
   --color-surface-card:     oklch(92%   0.015 55);
   --color-text-primary:     oklch(18%   0.015 60);
   --color-text-secondary:   oklch(45%   0.02  55);
-  --color-text-muted:       oklch(60%   0.02  55);
+  --color-text-muted:       oklch(45%   0.02  55);
   --color-border:           oklch(85%   0.015 55);
   --color-border-subtle:    oklch(88%   0.015 55);
   --color-accent:           oklch(58.75% 0.265 296.96);
