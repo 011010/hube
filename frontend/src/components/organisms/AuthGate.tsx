@@ -97,7 +97,7 @@ export function AuthGate() {
               <Input
                 value={username}
                 onChange={e => setUsername(e.target.value)}
-                placeholder="Username"
+                label="Username"
                 autoComplete="username"
                 autoFocus
               />
@@ -105,7 +105,7 @@ export function AuthGate() {
                 type="password"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                placeholder="Password"
+                label="Password"
                 autoComplete="current-password"
                 error={error ?? undefined}
               />
@@ -115,7 +115,7 @@ export function AuthGate() {
               type="password"
               value={token}
               onChange={e => setToken(e.target.value)}
-              placeholder="Access token"
+              label="Access token"
               autoFocus
               error={error ?? undefined}
             />
