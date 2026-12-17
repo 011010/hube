@@ -37,13 +37,13 @@ export function Toast({ message, variant = 'info', duration = 4000, onDismiss }:
 
   return (
     <div
-      className={`fixed bottom-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-lg border shadow-lg transition-all ${
+      className={`fixed bottom-4 right-4 z-50 flex items-center gap-3 px-4 py-3 rounded-lg border shadow-lg transition-[opacity,transform] ${
         STYLES[variant]
       } ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-2'}`}
     >
       <Icon size={18} className="shrink-0" />
       <span className="text-sm">{message}</span>
-      <button onClick={onDismiss} className="ml-2 opacity-60 hover:opacity-100 transition-opacity">
+      <button onClick={onDismiss} aria-label="Dismiss notification" className="ml-2 opacity-60 hover:opacity-100 transition-opacity">
         <X size={14} />
       </button>
     </div>

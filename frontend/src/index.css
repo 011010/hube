@@ -683,6 +683,43 @@ body {
   }
 }
 
+/* ── Focus visibility ──
+   One ring in the palette for everything that can take focus. Components may
+   replace it with their own focus-visible style, never remove it. Lives in the
+   base layer so utility classes such as focus:outline-none still win. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* ── Ink on the accent ──
+   White is the fallback. Where relative color syntax is supported the ink
+   flips with the accent's lightness, so light accents (neobrutalism) get dark
+   text instead of unreadable white. */
+.text-on-accent {
+  color: #fff;
+}
+@supports (color: oklch(from red l c h)) {
+  .text-on-accent {
+    color: oklch(from var(--color-accent) clamp(0, (0.62 - l) * 100, 1) 0 0);
+  }
+}
+
+/* ── Reduced motion ──
+   Motion explains changes; it never gates content. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* ── Animation keyframes ── */
 @keyframes fadeIn {
   from { opacity: 0; }
