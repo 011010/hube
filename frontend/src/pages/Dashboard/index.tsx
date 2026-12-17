@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { ArrowUpRight, ListChecks } from 'lucide-react'
 import { useTasks } from '../../hooks/useTasks'
 import { safeHref } from '../../utils/url'
+import { formatDate } from '../../utils/date'
 import { useApps } from '../../hooks/useApps'
 import { Badge } from '../../components/atoms/Badge'
 import { Button } from '../../components/atoms/Button'
@@ -31,15 +32,7 @@ function byUrgency(a: Task, b: Task) {
 }
 
 function dueLabel(task: Task) {
-  if (!task.due_date) return null
-  // A bare day ("YYYY-MM-DD") must be built as a local date: `new Date()`
-  // would read it as UTC midnight and show the previous day west of UTC.
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(task.due_date)
-  if (!m) return task.due_date.slice(0, 10)
-  return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-  })
+  return formatDate(task.due_date)
 }
 
 function TaskListSkeleton() {

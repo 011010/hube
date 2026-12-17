@@ -149,7 +149,7 @@ function KanbanColumnComponent<T>({
     <div
       ref={setNodeRef}
       className={[
-        'flex w-80 shrink-0 flex-col rounded-xl border border-border',
+        'flex shrink basis-80 min-w-72 flex-col rounded-xl border border-border',
         'bg-surface-elevated overflow-hidden',
         isOver ? 'ring-2 ring-(--color-accent)' : '',
       ].join(' ')}

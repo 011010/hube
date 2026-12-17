@@ -83,7 +83,7 @@ html:not(.dark) .theme-solaris {
   --color-surface-card:     oklch(16%  0.005 250);
   --color-text-primary:     oklch(93%  0.005 250);
   --color-text-secondary:   oklch(63%  0.01  250);
-  --color-text-muted:       oklch(48%  0.01  250);
+  --color-text-muted:       oklch(64%  0.01  250);
   --color-border:           oklch(22%  0.008 250);
   --color-border-subtle:    oklch(19%  0.005 250);
   --color-accent:           oklch(55%  0.15  250);
@@ -95,7 +95,7 @@ html:not(.dark) .theme-apple-inspired {
   --color-surface-card:     oklch(90%  0.005 250);
   --color-text-primary:     oklch(16%  0.005 250);
   --color-text-secondary:   oklch(42%  0.01  250);
-  --color-text-muted:       oklch(58%  0.01  250);
+  --color-text-muted:       oklch(45%  0.01  250);
   --color-border:           oklch(83%  0.008 250);
   --color-border-subtle:    oklch(86%  0.005 250);
   --color-accent:           oklch(50%  0.15  250);
@@ -109,7 +109,7 @@ html:not(.dark) .theme-apple-inspired {
   --color-surface-card:     oklch(20%  0.01  260);
   --color-text-primary:     oklch(93%  0.008 260);
   --color-text-secondary:   oklch(63%  0.01  260);
-  --color-text-muted:       oklch(48%  0.01  260);
+  --color-text-muted:       oklch(64%  0.01  260);
   --color-border:           oklch(26%  0.01  260);
   --color-border-subtle:    oklch(23%  0.01  260);
   --color-accent:           oklch(60%  0.18  240);
@@ -121,7 +121,7 @@ html:not(.dark) .theme-minimal-tech {
   --color-surface-card:     oklch(88%  0.008 260);
   --color-text-primary:     oklch(16%  0.008 260);
   --color-text-secondary:   oklch(42%  0.01  260);
-  --color-text-muted:       oklch(58%  0.01  260);
+  --color-text-muted:       oklch(45%  0.01  260);
   --color-border:           oklch(82%  0.01  260);
   --color-border-subtle:    oklch(85%  0.01  260);
   --color-accent:           oklch(55%  0.18  240);
@@ -135,7 +135,7 @@ html:not(.dark) .theme-minimal-tech {
   --color-surface-card:     oklch(23%  0.02  280);
   --color-text-primary:     oklch(93%  0.01  280);
   --color-text-secondary:   oklch(63%  0.015 280);
-  --color-text-muted:       oklch(48%  0.015 280);
+  --color-text-muted:       oklch(64%  0.015 280);
   --color-border:           oklch(29%  0.02  280);
   --color-border-subtle:    oklch(26%  0.02  280);
   --color-accent:           oklch(70%  0.15  280);
@@ -147,7 +147,7 @@ html:not(.dark) .theme-glassmorphism {
   --color-surface-card:     oklch(82%  0.01  280);
   --color-text-primary:     oklch(16%  0.01  280);
   --color-text-secondary:   oklch(42%  0.015 280);
-  --color-text-muted:       oklch(58%  0.015 280);
+  --color-text-muted:       oklch(45%  0.015 280);
   --color-border:           oklch(76%  0.01  280);
   --color-border-subtle:    oklch(79%  0.01  280);
   --color-accent:           oklch(60%  0.15  280);
@@ -161,7 +161,7 @@ html:not(.dark) .theme-glassmorphism {
   --color-surface-card:     oklch(20%  0.005 0);
   --color-text-primary:     oklch(93%  0.003 0);
   --color-text-secondary:   oklch(63%  0.005 0);
-  --color-text-muted:       oklch(48%  0.005 0);
+  --color-text-muted:       oklch(64%  0.005 0);
   --color-border:           oklch(26%  0.005 0);
   --color-border-subtle:    oklch(23%  0.005 0);
   --color-accent:           oklch(80%  0.15  90);
@@ -173,7 +173,7 @@ html:not(.dark) .theme-neobrutalism {
   --color-surface-card:     oklch(87%  0.005 0);
   --color-text-primary:     oklch(16%  0.005 0);
   --color-text-secondary:   oklch(42%  0.008 0);
-  --color-text-muted:       oklch(58%  0.008 0);
+  --color-text-muted:       oklch(45%  0.008 0);
   --color-border:           oklch(81%  0.005 0);
   --color-border-subtle:    oklch(84%  0.005 0);
   --color-accent:           oklch(75%  0.15  90);
@@ -187,7 +187,7 @@ html:not(.dark) .theme-neobrutalism {
   --color-surface-card:     oklch(18%  0.04  300);
   --color-text-primary:     oklch(93%  0.02  300);
   --color-text-secondary:   oklch(63%  0.03  300);
-  --color-text-muted:       oklch(48%  0.03  300);
+  --color-text-muted:       oklch(64%  0.03  300);
   --color-border:           oklch(24%  0.04  300);
   --color-border-subtle:    oklch(21%  0.04  300);
   --color-accent:           oklch(65%  0.25  330);
@@ -199,7 +199,7 @@ html:not(.dark) .theme-synthwave {
   --color-surface-card:     oklch(84%  0.015 300);
   --color-text-primary:     oklch(16%  0.02  300);
   --color-text-secondary:   oklch(42%  0.025 300);
-  --color-text-muted:       oklch(58%  0.025 300);
+  --color-text-muted:       oklch(45%  0.025 300);
   --color-border:           oklch(78%  0.02  300);
   --color-border-subtle:    oklch(81%  0.02  300);
   --color-accent:           oklch(55%  0.25  330);
@@ -213,7 +213,7 @@ html:not(.dark) .theme-synthwave {
   --color-surface-card:     oklch(16%  0.02  160);
   --color-text-primary:     oklch(93%  0.01  160);
   --color-text-secondary:   oklch(63%  0.015 160);
-  --color-text-muted:       oklch(48%  0.015 160);
+  --color-text-muted:       oklch(64%  0.015 160);
   --color-border:           oklch(22%  0.02  160);
   --color-border-subtle:    oklch(19%  0.02  160);
   --color-accent:           oklch(75%  0.2   140);
@@ -225,7 +225,7 @@ html:not(.dark) .theme-cyberpunk {
   --color-surface-card:     oklch(82%  0.01  160);
   --color-text-primary:     oklch(16%  0.01  160);
   --color-text-secondary:   oklch(42%  0.015 160);
-  --color-text-muted:       oklch(58%  0.015 160);
+  --color-text-muted:       oklch(45%  0.015 160);
   --color-border:           oklch(76%  0.01  160);
   --color-border-subtle:    oklch(79%  0.01  160);
   --color-accent:           oklch(65%  0.2   140);
@@ -239,7 +239,7 @@ html:not(.dark) .theme-cyberpunk {
   --color-surface-card:     oklch(23%  0.03  80);
   --color-text-primary:     oklch(93%  0.02  80);
   --color-text-secondary:   oklch(63%  0.025 80);
-  --color-text-muted:       oklch(48%  0.025 80);
+  --color-text-muted:       oklch(64%  0.025 80);
   --color-border:           oklch(29%  0.03  80);
   --color-border-subtle:    oklch(26%  0.03  80);
   --color-accent:           oklch(70%  0.2   70);
@@ -251,7 +251,7 @@ html:not(.dark) .theme-solarpunk {
   --color-surface-card:     oklch(87%  0.015 80);
   --color-text-primary:     oklch(16%  0.02  80);
   --color-text-secondary:   oklch(42%  0.025 80);
-  --color-text-muted:       oklch(58%  0.025 80);
+  --color-text-muted:       oklch(45%  0.025 80);
   --color-border:           oklch(81%  0.02  80);
   --color-border-subtle:    oklch(84%  0.015 80);
   --color-accent:           oklch(60%  0.2   70);
@@ -265,7 +265,7 @@ html:not(.dark) .theme-solarpunk {
   --color-surface-card:     oklch(20%  0.02  220);
   --color-text-primary:     oklch(93%  0.01  220);
   --color-text-secondary:   oklch(63%  0.015 220);
-  --color-text-muted:       oklch(48%  0.015 220);
+  --color-text-muted:       oklch(64%  0.015 220);
   --color-border:           oklch(26%  0.02  220);
   --color-border-subtle:    oklch(23%  0.02  220);
   --color-accent:           oklch(65%  0.15  200);
@@ -277,7 +277,7 @@ html:not(.dark) .theme-frutiger-aero {
   --color-surface-card:     oklch(86%  0.01  220);
   --color-text-primary:     oklch(16%  0.01  220);
   --color-text-secondary:   oklch(42%  0.015 220);
-  --color-text-muted:       oklch(58%  0.015 220);
+  --color-text-muted:       oklch(45%  0.015 220);
   --color-border:           oklch(80%  0.015 220);
   --color-border-subtle:    oklch(83%  0.015 220);
   --color-accent:           oklch(55%  0.15  200);
@@ -291,7 +291,7 @@ html:not(.dark) .theme-frutiger-aero {
   --color-surface-card:     oklch(24%  0.01  70);
   --color-text-primary:     oklch(93%  0.008 70);
   --color-text-secondary:   oklch(63%  0.01  70);
-  --color-text-muted:       oklch(48%  0.01  70);
+  --color-text-muted:       oklch(64%  0.01  70);
   --color-border:           oklch(30%  0.01  70);
   --color-border-subtle:    oklch(27%  0.01  70);
   --color-accent:           oklch(55%  0.12  40);
@@ -303,7 +303,7 @@ html:not(.dark) .theme-japandi {
   --color-surface-card:     oklch(85%  0.015 70);
   --color-text-primary:     oklch(16%  0.015 70);
   --color-text-secondary:   oklch(42%  0.02  70);
-  --color-text-muted:       oklch(58%  0.02  70);
+  --color-text-muted:       oklch(45%  0.02  70);
   --color-border:           oklch(79%  0.015 70);
   --color-border-subtle:    oklch(82%  0.015 70);
   --color-accent:           oklch(50%  0.12  40);
@@ -317,7 +317,7 @@ html:not(.dark) .theme-japandi {
   --color-surface-card:     oklch(20%  0.02  50);
   --color-text-primary:     oklch(93%  0.01  50);
   --color-text-secondary:   oklch(63%  0.015 50);
-  --color-text-muted:       oklch(48%  0.015 50);
+  --color-text-muted:       oklch(64%  0.015 50);
   --color-border:           oklch(26%  0.02  50);
   --color-border-subtle:    oklch(23%  0.02  50);
   --color-accent:           oklch(65%  0.12  80);
@@ -329,7 +329,7 @@ html:not(.dark) .theme-dark-academia {
   --color-surface-card:     oklch(84%  0.015 50);
   --color-text-primary:     oklch(16%  0.015 50);
   --color-text-secondary:   oklch(42%  0.02  50);
-  --color-text-muted:       oklch(58%  0.02  50);
+  --color-text-muted:       oklch(45%  0.02  50);
   --color-border:           oklch(78%  0.015 50);
   --color-border-subtle:    oklch(81%  0.015 50);
   --color-accent:           oklch(60%  0.12  80);
@@ -343,7 +343,7 @@ html:not(.dark) .theme-dark-academia {
   --color-surface-card:     oklch(14%  0.005 0);
   --color-text-primary:     oklch(93%  0.003 0);
   --color-text-secondary:   oklch(63%  0.005 0);
-  --color-text-muted:       oklch(48%  0.005 0);
+  --color-text-muted:       oklch(64%  0.005 0);
   --color-border:           oklch(20%  0.005 0);
   --color-border-subtle:    oklch(17%  0.005 0);
   --color-accent:           oklch(75%  0.15  85);
@@ -355,7 +355,7 @@ html:not(.dark) .theme-luxury-black-gold {
   --color-surface-card:     oklch(89%  0.005 0);
   --color-text-primary:     oklch(16%  0.005 0);
   --color-text-secondary:   oklch(42%  0.008 0);
-  --color-text-muted:       oklch(58%  0.008 0);
+  --color-text-muted:       oklch(45%  0.008 0);
   --color-border:           oklch(83%  0.005 0);
   --color-border-subtle:    oklch(86%  0.005 0);
   --color-accent:           oklch(65%  0.15  85);
@@ -369,7 +369,7 @@ html:not(.dark) .theme-luxury-black-gold {
   --color-surface-card:     oklch(18%  0.02  280);
   --color-text-primary:     oklch(93%  0.01  280);
   --color-text-secondary:   oklch(63%  0.015 280);
-  --color-text-muted:       oklch(48%  0.015 280);
+  --color-text-muted:       oklch(64%  0.015 280);
   --color-border:           oklch(24%  0.02  280);
   --color-border-subtle:    oklch(21%  0.02  280);
   --color-accent:           oklch(65%  0.15  210);
@@ -381,7 +381,7 @@ html:not(.dark) .theme-neo-tokyo {
   --color-surface-card:     oklch(87%  0.01  280);
   --color-text-primary:     oklch(16%  0.01  280);
   --color-text-secondary:   oklch(42%  0.015 280);
-  --color-text-muted:       oklch(58%  0.015 280);
+  --color-text-muted:       oklch(45%  0.015 280);
   --color-border:           oklch(81%  0.015 280);
   --color-border-subtle:    oklch(84%  0.01  280);
   --color-accent:           oklch(55%  0.15  210);
@@ -395,7 +395,7 @@ html:not(.dark) .theme-neo-tokyo {
   --color-surface-card:     oklch(24%  0.02  60);
   --color-text-primary:     oklch(93%  0.01  60);
   --color-text-secondary:   oklch(63%  0.015 60);
-  --color-text-muted:       oklch(48%  0.015 60);
+  --color-text-muted:       oklch(64%  0.015 60);
   --color-border:           oklch(30%  0.02  60);
   --color-border-subtle:    oklch(27%  0.02  60);
   --color-accent:           oklch(65%  0.15  30);
@@ -407,7 +407,7 @@ html:not(.dark) .theme-tulum-boho {
   --color-surface-card:     oklch(86%  0.015 60);
   --color-text-primary:     oklch(16%  0.015 60);
   --color-text-secondary:   oklch(42%  0.02  60);
-  --color-text-muted:       oklch(58%  0.02  60);
+  --color-text-muted:       oklch(45%  0.02  60);
   --color-border:           oklch(80%  0.015 60);
   --color-border-subtle:    oklch(83%  0.015 60);
   --color-accent:           oklch(60%  0.15  30);
@@ -421,7 +421,7 @@ html:not(.dark) .theme-tulum-boho {
   --color-surface-card:     oklch(13%  0.01  150);
   --color-text-primary:     oklch(93%  0.008 150);
   --color-text-secondary:   oklch(63%  0.01  150);
-  --color-text-muted:       oklch(48%  0.01  150);
+  --color-text-muted:       oklch(64%  0.01  150);
   --color-border:           oklch(19%  0.01  150);
   --color-border-subtle:    oklch(16%  0.01  150);
   --color-accent:           oklch(75%  0.2   140);
@@ -433,7 +433,7 @@ html:not(.dark) .theme-retro-terminal {
   --color-surface-card:     oklch(82%  0.01  150);
   --color-text-primary:     oklch(16%  0.01  150);
   --color-text-secondary:   oklch(42%  0.015 150);
-  --color-text-muted:       oklch(58%  0.015 150);
+  --color-text-muted:       oklch(45%  0.015 150);
   --color-border:           oklch(76%  0.015 150);
   --color-border-subtle:    oklch(79%  0.01  150);
   --color-accent:           oklch(65%  0.2   140);
@@ -447,7 +447,7 @@ html:not(.dark) .theme-retro-terminal {
   --color-surface-card:     oklch(13%  0.03  260);
   --color-text-primary:     oklch(93%  0.01  260);
   --color-text-secondary:   oklch(63%  0.02  260);
-  --color-text-muted:       oklch(48%  0.02  260);
+  --color-text-muted:       oklch(64%  0.02  260);
   --color-border:           oklch(19%  0.025 260);
   --color-border-subtle:    oklch(16%  0.025 260);
   --color-accent:           oklch(65%  0.2   290);
@@ -459,7 +459,7 @@ html:not(.dark) .theme-space-opera {
   --color-surface-card:     oklch(84%  0.015 260);
   --color-text-primary:     oklch(16%  0.015 260);
   --color-text-secondary:   oklch(42%  0.02  260);
-  --color-text-muted:       oklch(58%  0.02  260);
+  --color-text-muted:       oklch(45%  0.02  260);
   --color-border:           oklch(78%  0.02  260);
   --color-border-subtle:    oklch(81%  0.015 260);
   --color-accent:           oklch(55%  0.2   290);
