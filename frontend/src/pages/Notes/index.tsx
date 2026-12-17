@@ -13,6 +13,7 @@ import { applyNoteView, groupNotes, knownPropertyKeys, MAX_NOTE_VIEWS } from '..
 import { statusLabel, statusVariant } from '../../utils/note'
 import { EmptyState } from '../../components/molecules/EmptyState'
 import { PageHeader } from '../../components/molecules/PageHeader'
+import { ErrorState } from '../../components/molecules/ErrorState'
 import { ViewToggle } from '../../components/molecules/ViewToggle'
 import { FIELD_CLASS, LABEL_CLASS } from '../../components/molecules/fieldStyles'
 import { KanbanBoard } from '../../components/organisms/KanbanBoard'
@@ -63,7 +64,7 @@ export function NotesPage() {
   // A saved view drives its own scope: all notes, with the view's own folder
   // filter applied inside applyNoteView. Browsing without a view keeps the
   // folder tree as the scope, exactly as before.
-  const { data: notes = [], isLoading } = useNotes(activeView ? undefined : selectedFolder)
+  const { data: notes = [], isLoading, isError, error, refetch } = useNotes(activeView ? undefined : selectedFolder)
   // The editor's key/sort/group lists must cover all notes, not the browsed
   // folder. Gated so it only fetches while the editor is open on a new view;
   // dedupes with `notes` whenever a view is active (same ['notes','all'] key).
@@ -533,7 +534,11 @@ export function NotesPage() {
               <>
                 {isLoading && <p className="text-text-muted text-sm">Loading notes…</p>}
 
-                {!isLoading && displayNotes.length === 0 && (
+                {isError && (
+                  <ErrorState title="Couldn't load notes." error={error} onRetry={() => void refetch()} />
+                )}
+
+                {!isLoading && !isError && displayNotes.length === 0 && (
                   <EmptyState
                     icon={<FileText size={44} />}
                     title={search ? 'No results' : activeView ? 'No notes match this view' : 'No notes yet'}
@@ -554,7 +559,7 @@ export function NotesPage() {
                   />
                 )}
 
-                {!isLoading && displayNotes.length > 0 &&
+                {!isLoading && !isError && displayNotes.length > 0 &&
                   (layout === 'kanban' ? (
                     <KanbanBoard
                       columns={columns}

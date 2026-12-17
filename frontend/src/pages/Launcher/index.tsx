@@ -1,15 +1,19 @@
 import { AppWindow } from 'lucide-react'
 import { useApps } from '../../hooks/useApps'
 import { safeHref } from '../../utils/url'
+import { ErrorState } from '../../components/molecules/ErrorState'
 
 export function LauncherPage() {
-  const { data: apps = [], isLoading } = useApps()
+  const { data: apps = [], isLoading, isError, error, refetch } = useApps()
 
   return (
     <div className="p-8 space-y-6">
       <h1 className="text-2xl font-semibold text-text-primary">Apps</h1>
       {isLoading && <p className="text-text-muted text-sm">Loading...</p>}
-      {apps.length === 0 && !isLoading && (
+      {isError && (
+        <ErrorState title="Couldn't load apps." error={error} onRetry={() => void refetch()} />
+      )}
+      {!isError && apps.length === 0 && !isLoading && (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <AppWindow size={44} className="text-text-muted opacity-40 mb-4" />
           <p className="text-sm text-text-secondary">No apps configured yet.</p>

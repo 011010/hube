@@ -5,6 +5,7 @@ import { ArrowLeft, Plus, Trash2, Check } from 'lucide-react'
 import { useProject, useUpdateProject, useProjectTasks } from '../../hooks/useProjects'
 import { useCreateTask, useUpdateTask, useDeleteTask } from '../../hooks/useTasks'
 import { TaskModal } from '../../components/molecules/TaskModal'
+import { ErrorState } from '../../components/molecules/ErrorState'
 import { formatDate } from '../../utils/date'
 import type { Task, ProjectStatus } from '../../types'
 
@@ -31,8 +32,8 @@ export function ProjectDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
   const qc = useQueryClient()
-  const { data: project, isLoading } = useProject(id ?? null)
-  const { data: tasks = [] } = useProjectTasks(id ?? '')
+  const { data: project, isLoading, isError: projectError, error: projectErrorDetail, refetch: refetchProject } = useProject(id ?? null)
+  const { data: tasks = [], isError: tasksError, error: tasksErrorDetail, refetch: refetchTasks } = useProjectTasks(id ?? '')
   const updateProject = useUpdateProject()
   const createTask = useCreateTask()
   const updateTask = useUpdateTask()
@@ -45,8 +46,20 @@ export function ProjectDetailPage() {
   const [showNewTask, setShowNewTask] = useState(false)
   const [editTask, setEditTask] = useState<Task | null>(null)
 
-  if (isLoading || !project) {
+  if (isLoading) {
     return <div className="p-6 text-text-muted text-sm">Loading…</div>
+  }
+
+  if (projectError || !project) {
+    return (
+      <div className="p-6">
+        <ErrorState
+          title="Couldn't load this project."
+          error={projectErrorDetail}
+          onRetry={() => void refetchProject()}
+        />
+      </div>
+    )
   }
 
   const pct = project.task_count === 0 ? 0 : Math.round((project.completed_count / project.task_count) * 100)
@@ -131,7 +144,15 @@ export function ProjectDetailPage() {
         </button>
       </div>
 
-      {tasks.length === 0 && (
+      {tasksError && (
+        <ErrorState
+          title="Couldn't load tasks."
+          error={tasksErrorDetail}
+          onRetry={() => void refetchTasks()}
+        />
+      )}
+
+      {!tasksError && tasks.length === 0 && (
         <div className="text-center py-12 text-text-muted text-sm">
           No tasks yet.{' '}
           <button onClick={() => setShowNewTask(true)} className="text-(--color-accent) hover:text-(--color-accent-hover) underline">

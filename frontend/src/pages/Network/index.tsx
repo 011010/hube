@@ -17,6 +17,7 @@ import '@xyflow/react/dist/style.css'
 import { useDiagrams, useCreateDiagram, useUpdateDiagram, useDeleteDiagram } from '../../hooks/useDiagrams'
 import { Button } from '../../components/atoms/Button'
 import { PageHeader } from '../../components/molecules/PageHeader'
+import { ErrorState } from '../../components/molecules/ErrorState'
 import type { Diagram } from '../../types'
 
 let nodeId = 1
@@ -267,7 +268,7 @@ function DiagramEditor({
 }
 
 export function NetworkPage() {
-  const { data: diagrams = [], isLoading } = useDiagrams()
+  const { data: diagrams = [], isLoading, isError, error, refetch } = useDiagrams()
   const create = useCreateDiagram()
   const update = useUpdateDiagram()
   const remove = useDeleteDiagram()
@@ -352,7 +353,11 @@ export function NetworkPage() {
 
       {isLoading && <p className="text-text-muted text-sm">Loading…</p>}
 
-      {diagrams.length === 0 && !isLoading && (
+      {isError && (
+        <ErrorState title="Couldn't load diagrams." error={error} onRetry={() => void refetch()} />
+      )}
+
+      {!isError && diagrams.length === 0 && !isLoading && (
         <p className="text-text-muted text-sm">No diagrams yet. Create one to get started.</p>
       )}
 

@@ -10,6 +10,7 @@ import { CardTrackerWidget } from '../../components/organisms/CardTrackerWidget'
 import { Card } from '../../components/molecules/Card'
 import { EmptyState } from '../../components/molecules/EmptyState'
 import { PageHeader } from '../../components/molecules/PageHeader'
+import { ErrorState } from '../../components/molecules/ErrorState'
 import type { Task } from '../../types'
 
 const PRIORITY_ORDER = { high: 0, medium: 1, low: 2 } as const
@@ -72,14 +73,11 @@ export function DashboardPage() {
         {tasksQuery.isPending ? (
           <TaskListSkeleton />
         ) : tasksQuery.isError ? (
-          <div className="rounded-xl border border-border bg-surface-elevated p-4">
-            <p className="text-sm text-text-secondary">
-              Couldn't load tasks. {tasksQuery.error instanceof Error ? tasksQuery.error.message : 'Check the connection and try again.'}
-            </p>
-            <Button size="sm" variant="ghost" className="mt-2" onClick={() => void tasksQuery.refetch()}>
-              Try again
-            </Button>
-          </div>
+          <ErrorState
+            title="Couldn't load tasks."
+            error={tasksQuery.error}
+            onRetry={() => void tasksQuery.refetch()}
+          />
         ) : pending.length === 0 ? (
           <EmptyState
             icon={<ListChecks size={24} />}

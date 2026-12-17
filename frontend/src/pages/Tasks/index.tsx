@@ -10,6 +10,7 @@ import { Badge } from '../../components/atoms/Badge'
 import { Button } from '../../components/atoms/Button'
 import { PageHeader } from '../../components/molecules/PageHeader'
 import { EmptyState } from '../../components/molecules/EmptyState'
+import { ErrorState } from '../../components/molecules/ErrorState'
 import { TaskModal } from '../../components/molecules/TaskModal'
 import { ViewToggle } from '../../components/molecules/ViewToggle'
 import { KanbanBoard } from '../../components/organisms/KanbanBoard'
@@ -19,7 +20,7 @@ import type { Task, TaskStatus } from '../../types'
 const VALID_STATUSES: TaskStatus[] = ['todo', 'in_progress', 'done']
 
 export function TasksPage() {
-  const { data: tasks = [], isLoading } = useTasks()
+  const { data: tasks = [], isLoading, isError, error, refetch } = useTasks()
   const createTask = useCreateTask()
   const updateTask = useUpdateTask()
   const deleteTask = useDeleteTask()
@@ -192,7 +193,11 @@ export function TasksPage() {
 
       {isLoading && <p className="text-text-muted text-sm">Loading...</p>}
 
-      {tasks.length === 0 && !isLoading && (
+      {isError && (
+        <ErrorState title="Couldn't load tasks." error={error} onRetry={() => void refetch()} />
+      )}
+
+      {!isError && tasks.length === 0 && !isLoading && (
         <EmptyState
           icon={<ListChecks size={44} />}
           title="No tasks yet"
@@ -203,7 +208,7 @@ export function TasksPage() {
         />
       )}
 
-      {tasks.length > 0 && !isLoading && (
+      {!isError && tasks.length > 0 && !isLoading && (
         view === 'kanban' ? (
           <KanbanBoard
             columns={columns}

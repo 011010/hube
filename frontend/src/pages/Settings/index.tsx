@@ -7,6 +7,7 @@ import { useTheme } from '../../contexts/ThemeContext'
 import { useAuth } from '../../contexts/AuthContext'
 import { Check, Moon, Sun, Monitor } from 'lucide-react'
 import { PageHeader } from '../../components/molecules/PageHeader'
+import { ErrorState } from '../../components/molecules/ErrorState'
 import { Input } from '../../components/atoms/Input'
 import type { ThemeMode, ThemeName } from '../../contexts/ThemeContext'
 
@@ -172,7 +173,7 @@ function ExportSection() {
 }
 
 export function SettingsPage() {
-  const { data, isLoading } = useSettings()
+  const { data, isLoading, isError, error, refetch } = useSettings()
   const update = useUpdateSettings()
   const { mode, theme, setMode, setTheme } = useTheme()
   const { user } = useAuth()
@@ -188,7 +189,15 @@ export function SettingsPage() {
   // it converges) avoids the cascading render of a seeding effect.
   if (data && form === null) setForm(data)
 
-  if (isLoading || !form) return <div className="p-6 text-text-muted text-sm">Loading…</div>
+  if (isLoading) return <div className="p-6 text-text-muted text-sm">Loading…</div>
+
+  if (isError || !form) {
+    return (
+      <div className="p-6">
+        <ErrorState title="Couldn't load settings." error={error} onRetry={() => void refetch()} />
+      </div>
+    )
+  }
 
   function setGeneral(patch: Partial<Settings['general']>) {
     setForm(f => f ? { ...f, general: { ...f.general, ...patch } } : f)

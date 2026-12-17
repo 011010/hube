@@ -137,7 +137,7 @@ export function EventModal({ open, onClose, onSave, onDelete, event, defaultDate
                 onClick={() => setColor(c)}
                 aria-label={`Event color ${c}`}
                 aria-pressed={color === c}
-                className="w-6 h-6 rounded-full transition-transform hover:scale-110"
+                className="w-6 h-6 rounded-full transition-opacity hover:opacity-80"
                 style={{
                   backgroundColor: c,
                   outline: color === c ? `2px solid var(--color-text-primary)` : 'none',

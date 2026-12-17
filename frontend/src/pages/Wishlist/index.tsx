@@ -10,6 +10,7 @@ import { Textarea } from '../../components/atoms/Textarea'
 import { Select } from '../../components/atoms/Select'
 import { Modal } from '../../components/atoms/Modal'
 import { PageHeader } from '../../components/molecules/PageHeader'
+import { ErrorState } from '../../components/molecules/ErrorState'
 import type { Priority, WishlistItem, WishlistStatus } from '../../types'
 
 type ItemForm = Omit<WishlistItem, 'id' | 'created_at' | 'updated_at'>
@@ -135,7 +136,7 @@ function WishlistModal({ open, item, isPending, onClose, onSave }: WishlistModal
 }
 
 export function WishlistPage() {
-  const { data: items = [], isLoading } = useWishlist()
+  const { data: items = [], isLoading, isError, error, refetch } = useWishlist()
   const create = useCreateWishlistItem()
   const update = useUpdateWishlistItem()
   const remove = useDeleteWishlistItem()
@@ -250,10 +251,14 @@ export function WishlistPage() {
 
       {isLoading && <p className="text-text-muted text-sm">Loading…</p>}
 
-      {renderGroup(pending, 'Pending')}
-      {renderGroup(purchased, 'Purchased')}
+      {isError && (
+        <ErrorState title="Couldn't load the wishlist." error={error} onRetry={() => void refetch()} />
+      )}
 
-      {items.length === 0 && !isLoading && (
+      {!isError && renderGroup(pending, 'Pending')}
+      {!isError && renderGroup(purchased, 'Purchased')}
+
+      {!isError && items.length === 0 && !isLoading && (
         <p className="text-text-muted text-sm">No items yet. Add something you want to buy.</p>
       )}
 

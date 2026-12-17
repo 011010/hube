@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, CalendarPlus } from 'lucide-react'
 import { useEvents, useCreateEvent, useUpdateEvent, useDeleteEvent } from '../../hooks/useEvents'
 import { EventChip } from '../../components/molecules/EventChip'
 import { EventModal } from '../../components/molecules/EventModal'
+import { ErrorState } from '../../components/molecules/ErrorState'
 import { Button } from '../../components/atoms/Button'
 import type { CalendarEvent } from '../../types'
 
@@ -41,7 +42,7 @@ export function CalendarPage() {
   const rangeFrom = new Date(cursor.year, cursor.month, 1).toISOString()
   const rangeTo = new Date(cursor.year, cursor.month + 1, 0, 23, 59, 59).toISOString()
 
-  const { data: events = [] } = useEvents(rangeFrom, rangeTo)
+  const { data: events = [], isError, error, refetch } = useEvents(rangeFrom, rangeTo)
   const createEvent = useCreateEvent()
   const updateEvent = useUpdateEvent()
   const deleteEvent = useDeleteEvent()
@@ -95,6 +96,11 @@ export function CalendarPage() {
 
   return (
     <div className="flex flex-col h-full">
+      {isError && (
+        <div className="px-8 pt-4">
+          <ErrorState title="Couldn't load events." error={error} onRetry={() => void refetch()} />
+        </div>
+      )}
       {/* Header */}
       <div className="flex items-center justify-between px-8 py-5 border-b border-border bg-surface-elevated">
         <div className="flex items-center gap-4">

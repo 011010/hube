@@ -257,7 +257,7 @@ export function AIPage() {
             <div key={msg.id} className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               {msg.role === 'assistant' && (
                 <div className="w-7 h-7 rounded-full bg-(--color-accent) flex items-center justify-center shrink-0 mt-0.5">
-                  <Sparkles size={14} className="text-white" />
+                  <Sparkles size={14} className="text-on-accent" />
                 </div>
               )}
 
