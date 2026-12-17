@@ -19,7 +19,7 @@ function StatusDot({ active }: { active: boolean }) {
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div className="bg-surface-elevated border border-border rounded-xl p-6 mb-4">
-      <h2 className="text-xs font-semibold text-text-muted uppercase tracking-wider mb-5">{title}</h2>
+      <h2 className="text-xs font-semibold text-text-muted mb-5">{title}</h2>
       {children}
     </div>
   )
@@ -102,13 +102,14 @@ function EmailSection() {
         <Input
           ref={toRef}
           type="email"
+          aria-label="Digest email address"
           placeholder="you@example.com"
           className="flex-1"
         />
         <button
           onClick={sendDigest}
           disabled={status === 'sending'}
-          className="px-4 py-2 bg-(--color-accent) hover:bg-(--color-accent-hover) disabled:opacity-50 text-white text-sm rounded-lg transition-colors whitespace-nowrap"
+          className="px-4 py-2 bg-(--color-accent) hover:bg-(--color-accent-hover) disabled:opacity-50 text-on-accent text-sm rounded-lg transition-colors whitespace-nowrap"
         >
           {status === 'sending' ? 'Sending…' : status === 'ok' ? <><Check size={14} className="inline" /> Sent</> : 'Send digest'}
         </button>
@@ -159,7 +160,7 @@ function ExportSection() {
       <button
         onClick={handleExport}
         disabled={status === 'exporting'}
-        className="px-4 py-2 bg-(--color-accent) hover:bg-(--color-accent-hover) disabled:opacity-50 text-white text-sm rounded-lg transition-colors"
+        className="px-4 py-2 bg-(--color-accent) hover:bg-(--color-accent-hover) disabled:opacity-50 text-on-accent text-sm rounded-lg transition-colors"
       >
         {status === 'exporting' ? 'Exporting…' : 'Export data'}
       </button>
@@ -235,7 +236,7 @@ export function SettingsPage() {
           <button
             onClick={handleSave}
             disabled={update.isPending}
-            className="px-4 py-2 bg-(--color-accent) hover:bg-(--color-accent-hover) disabled:opacity-50 text-white text-sm rounded-lg transition-colors"
+            className="px-4 py-2 bg-(--color-accent) hover:bg-(--color-accent-hover) disabled:opacity-50 text-on-accent text-sm rounded-lg transition-colors"
           >
             {saved ? <><Check size={14} className="inline" /> Saved</> : update.isPending ? 'Saving…' : 'Save changes'}
           </button>
@@ -268,7 +269,7 @@ export function SettingsPage() {
               <button
                 key={t.value}
                 onClick={() => setTheme(t.value)}
-                className={`rounded-xl border p-3 text-left transition-all ${
+                className={`rounded-xl border p-3 text-left transition-colors ${
                   theme === t.value
                     ? 'border-(--color-accent) ring-1 ring-(--color-accent) bg-(--color-accent)/5'
                     : 'border-border hover:border-border-subtle bg-surface-base/50'
@@ -302,6 +303,7 @@ export function SettingsPage() {
           <Input
             value={form.general.display_name}
             onChange={e => setGeneral({ display_name: (e.target as HTMLInputElement).value })}
+            aria-label="Display name"
             placeholder="e.g. Iosif"
           />
         </Field>
@@ -327,6 +329,7 @@ export function SettingsPage() {
             <Input
               value={form.integrations.monkeyapi_url}
               onChange={e => setIntegration({ monkeyapi_url: (e.target as HTMLInputElement).value })}
+              aria-label="Money Monkey API URL"
               placeholder="https://your-app.vercel.app"
             />
           </Field>
@@ -342,6 +345,7 @@ export function SettingsPage() {
               type="password"
               value={monkeyKey}
               onChange={e => setMonkeyKey((e.target as HTMLInputElement).value)}
+              aria-label="Money Monkey API key"
               placeholder={form.integrations.monkeyapi_key_set ? '•••••••• (configured)' : 'Enter API key'}
             />
           </Field>
@@ -360,6 +364,7 @@ export function SettingsPage() {
             <Input
               value={form.integrations.paypinga_url}
               onChange={e => setIntegration({ paypinga_url: (e.target as HTMLInputElement).value })}
+              aria-label="PayPinga API URL"
               placeholder="https://your-app.vercel.app"
             />
           </Field>
@@ -375,6 +380,7 @@ export function SettingsPage() {
               type="password"
               value={paypingaKey}
               onChange={e => setPaypingaKey((e.target as HTMLInputElement).value)}
+              aria-label="PayPinga API key"
               placeholder={form.integrations.paypinga_key_set ? '•••••••• (configured)' : 'Enter API key'}
             />
           </Field>

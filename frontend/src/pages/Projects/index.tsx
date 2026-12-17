@@ -119,8 +119,8 @@ export function ProjectsPage() {
         </div>
         <div className="h-1.5 bg-surface-base rounded-full overflow-hidden">
           <div
-            className="h-full rounded-full transition-all"
-            style={{ width: `${pct}%`, backgroundColor: project.color }}
+            className="h-full w-full rounded-full origin-left transition-transform"
+            style={{ transform: `scaleX(${pct / 100})`, backgroundColor: project.color }}
           />
         </div>
 

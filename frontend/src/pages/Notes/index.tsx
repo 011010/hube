@@ -319,7 +319,7 @@ export function NotesPage() {
         }`}
       >
         <div className="p-3 border-b border-border flex items-center justify-between">
-          <span className="text-xs font-semibold text-text-muted uppercase tracking-wider">Notes</span>
+          <span className="text-xs font-semibold text-text-muted">Notes</span>
           <button
             onClick={handleNewNote}
             className="p-2 -m-2 text-text-muted hover:text-accent transition-colors"
@@ -336,6 +336,7 @@ export function NotesPage() {
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
+              aria-label="Search notes"
               placeholder={semanticMode ? 'Semantic search…' : 'Search…'}
               className="w-full bg-surface-elevated border border-border rounded-md pl-8 pr-2 py-1.5 text-xs text-text-primary placeholder-text-muted focus:outline-none focus:border-accent transition-colors"
             />
@@ -373,7 +374,7 @@ export function NotesPage() {
         {/* Folders */}
         <div className="flex-1 overflow-y-auto">
           <div className="px-3 py-1 flex items-center justify-between">
-            <span className="text-xs text-text-muted uppercase tracking-wider">Folders</span>
+            <span className="text-xs text-text-muted">Folders</span>
             <button
               onClick={() => setShowNewFolder((v) => !v)}
               className="p-2 -m-2 text-text-muted hover:text-text-secondary transition-colors"
@@ -388,6 +389,7 @@ export function NotesPage() {
                 autoFocus
                 value={newFolderName}
                 onChange={(e) => setNewFolderName(e.target.value)}
+                aria-label="Folder name"
                 placeholder="Folder name"
                 className="w-full bg-surface-elevated border border-border rounded px-2 py-1.5 text-xs text-text-primary placeholder-text-muted focus:outline-none focus:border-accent transition-colors"
               />

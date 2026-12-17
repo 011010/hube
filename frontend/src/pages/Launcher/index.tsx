@@ -22,7 +22,7 @@ export function LauncherPage() {
             href={safeHref(app.url)}
             target="_blank"
             rel="noreferrer"
-            className="group flex flex-col items-center gap-3 bg-surface-elevated hover:bg-surface-card border border-border hover:border-border-subtle rounded-2xl p-6 transition-all"
+            className="group flex flex-col items-center gap-3 bg-surface-elevated hover:bg-surface-card border border-border hover:border-border-subtle rounded-2xl p-6 transition-colors"
           >
             <span
               className="w-14 h-14 flex items-center justify-center rounded-2xl text-3xl"

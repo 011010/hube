@@ -148,6 +148,15 @@ export function CalendarPage() {
             <div
               key={i}
               onClick={() => openNew(ymd)}
+              role="button"
+              tabIndex={0}
+              aria-label={`New event on ${ymd}`}
+              onKeyDown={e => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  openNew(ymd)
+                }
+              }}
               className={`border-b border-r border-border p-1.5 min-h-0 cursor-pointer group transition-colors
                 ${isCurrentMonth ? 'bg-surface-base hover:bg-surface-elevated' : 'bg-surface-base/50 hover:bg-surface-elevated/50'}
                 ${i % 7 === 0 ? 'border-l-0' : ''}
@@ -156,7 +165,7 @@ export function CalendarPage() {
               <div className="flex items-center justify-between mb-1">
                 <span
                   className={`text-xs font-medium w-6 h-6 flex items-center justify-center rounded-full
-                    ${isToday ? 'bg-(--color-accent) text-white' : isCurrentMonth ? 'text-text-secondary' : 'text-text-muted'}
+                    ${isToday ? 'bg-(--color-accent) text-on-accent' : isCurrentMonth ? 'text-text-secondary' : 'text-text-muted'}
                   `}
                 >
                   {date.getDate()}

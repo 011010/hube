@@ -299,7 +299,7 @@ export function PropertiesPanel({
                   <label htmlFor={inputID} className={LABEL_CLASS}>
                     {property.key}
                   </label>
-                  <span className="text-[10px] uppercase tracking-wide text-text-muted/70">
+                  <span className="text-[10px] text-text-muted/70">
                     {property.type}
                   </span>
                 </div>

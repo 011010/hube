@@ -85,9 +85,9 @@ export function EventModal({ open, onClose, onSave, onDelete, event, defaultDate
       <form onSubmit={handleSubmit} className="space-y-4">
         <Input
           autoFocus
+          label="Title"
           value={title}
           onChange={e => setTitle(e.target.value)}
-          placeholder="Event title"
           required
         />
 
@@ -103,30 +103,26 @@ export function EventModal({ open, onClose, onSave, onDelete, event, defaultDate
         </div>
 
         <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="text-xs text-text-secondary mb-1 block">Start</label>
-            <Input
-              type={allDay ? 'date' : 'datetime-local'}
-              value={allDay ? startAt.slice(0, 10) : startAt}
-              onChange={e => setStartAt(allDay ? `${e.target.value}T00:00` : e.target.value)}
-              required
-            />
-          </div>
-          <div>
-            <label className="text-xs text-text-secondary mb-1 block">End</label>
-            <Input
-              type={allDay ? 'date' : 'datetime-local'}
-              value={allDay ? endAt.slice(0, 10) : endAt}
-              onChange={e => setEndAt(allDay ? `${e.target.value}T23:59` : e.target.value)}
-              required
-            />
-          </div>
+          <Input
+            label="Start"
+            type={allDay ? 'date' : 'datetime-local'}
+            value={allDay ? startAt.slice(0, 10) : startAt}
+            onChange={e => setStartAt(allDay ? `${e.target.value}T00:00` : e.target.value)}
+            required
+          />
+          <Input
+            label="End"
+            type={allDay ? 'date' : 'datetime-local'}
+            value={allDay ? endAt.slice(0, 10) : endAt}
+            onChange={e => setEndAt(allDay ? `${e.target.value}T23:59` : e.target.value)}
+            required
+          />
         </div>
 
         <Textarea
+          label="Description"
           value={description}
           onChange={e => setDescription(e.target.value)}
-          placeholder="Description (optional)"
           rows={2}
           autoResize
         />
@@ -139,6 +135,8 @@ export function EventModal({ open, onClose, onSave, onDelete, event, defaultDate
                 key={c}
                 type="button"
                 onClick={() => setColor(c)}
+                aria-label={`Event color ${c}`}
+                aria-pressed={color === c}
                 className="w-6 h-6 rounded-full transition-transform hover:scale-110"
                 style={{
                   backgroundColor: c,

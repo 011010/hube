@@ -109,7 +109,7 @@ export function FinanceWidgets() {
       {data.recent_transactions?.length > 0 && (
         <div className="bg-surface-elevated border border-border rounded-xl overflow-hidden">
           <div className="px-5 py-3 border-b border-border">
-            <span className="text-xs font-medium text-text-secondary uppercase tracking-wider">
+            <span className="text-xs font-medium text-text-secondary">
               Recent transactions
             </span>
           </div>

@@ -49,7 +49,7 @@ function ToolbarButton({ onClick, active, icon, label }: ToolbarButtonProps) {
       aria-pressed={active}
       className={`p-1.5 rounded-md transition-colors ${
         active
-          ? 'bg-accent text-white'
+          ? 'bg-accent text-on-accent'
           : 'text-text-muted hover:text-text-secondary hover:bg-surface-elevated'
       }`}
     >

@@ -112,8 +112,8 @@ export function ProjectDetailPage() {
           </div>
           <div className="h-2 bg-surface-base rounded-full overflow-hidden">
             <div
-              className="h-full rounded-full transition-all duration-500"
-              style={{ width: `${pct}%`, backgroundColor: project.color }}
+              className="h-full w-full rounded-full origin-left transition-transform duration-500"
+              style={{ transform: `scaleX(${pct / 100})`, backgroundColor: project.color }}
             />
           </div>
         </div>
@@ -121,7 +121,7 @@ export function ProjectDetailPage() {
 
       {/* Tasks */}
       <div className="flex items-center justify-between mb-4">
-        <h2 className="text-sm font-medium text-text-muted uppercase tracking-wider">Tasks</h2>
+        <h2 className="text-sm font-medium text-text-muted">Tasks</h2>
         <button
           onClick={() => setShowNewTask(true)}
           className="text-sm text-(--color-accent) hover:text-(--color-accent-hover) transition-colors flex items-center gap-1"
@@ -146,7 +146,7 @@ export function ProjectDetailPage() {
         { label: 'Done', items: doneTasks },
       ].map(({ label, items }) => items.length > 0 && (
         <div key={label} className="mb-5">
-          <p className="text-xs text-text-muted mb-2 uppercase tracking-wider">{label}</p>
+          <p className="text-xs text-text-muted mb-2">{label}</p>
           <div className="space-y-2">
             {items.map(task => (
               <div
@@ -170,12 +170,13 @@ export function ProjectDetailPage() {
 
                 <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${PRIORITY_DOT[task.priority]}`} />
 
-                <span
-                  className={`flex-1 text-sm cursor-pointer ${task.status === 'done' ? 'line-through text-text-muted' : 'text-text-secondary'}`}
+                <button
+                  type="button"
+                  className={`flex-1 min-w-0 text-left text-sm ${task.status === 'done' ? 'line-through text-text-muted' : 'text-text-secondary hover:text-text-primary'}`}
                   onClick={() => setEditTask(task)}
                 >
                   {task.title}
-                </span>
+                </button>
 
                 {task.due_date && (
                   <span className="text-xs text-text-muted shrink-0">
@@ -187,7 +188,7 @@ export function ProjectDetailPage() {
 
                 <button
                   onClick={() => deleteTask.mutate(task.id)}
-                  className="text-text-muted hover:text-red-400 transition-all ml-1 opacity-0 group-hover:opacity-100"
+                  className="text-text-muted hover:text-red-400 transition-colors ml-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                   aria-label="Delete task"
                 >
                   <Trash2 size={14} />
