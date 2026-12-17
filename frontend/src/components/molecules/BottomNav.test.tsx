@@ -46,9 +46,9 @@ describe('BottomNav', () => {
   it('marks the current route as active', async () => {
     const { container } = await render('/tasks')
 
-    const active = Array.from(container.querySelectorAll('a')).find(a =>
-      a.className.includes('text-accent'),
-    )
+    // NavLink marks the active destination with aria-current, which survives
+    // restyling; matching a utility class made this test break on a color change.
+    const active = container.querySelector('a[aria-current="page"]')
     expect(active?.textContent).toBe('Tasks')
   })
 

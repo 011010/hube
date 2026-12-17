@@ -14,7 +14,7 @@ export function SectionHeading({ id, children }: { id: string; children: ReactNo
 
 export function SubHeading({ children }: { children: ReactNode }) {
   return (
-    <h3 className="text-sm font-semibold text-text-secondary uppercase tracking-wider mt-6 mb-3">
+    <h3 className="text-sm font-semibold text-text-secondary mt-6 mb-3">
       {children}
     </h3>
   )
@@ -59,7 +59,7 @@ export function Table({
             {headers.map((h) => (
               <th
                 key={h}
-                className="text-left py-2 pr-6 text-xs font-semibold text-text-muted uppercase tracking-wider whitespace-nowrap"
+                className="text-left py-2 pr-6 text-xs font-semibold text-text-muted whitespace-nowrap"
               >
                 {h}
               </th>

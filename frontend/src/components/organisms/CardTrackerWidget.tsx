@@ -48,7 +48,7 @@ export function CardTrackerWidget() {
       {activeCards.length > 0 && (
         <div className="bg-surface-elevated border border-border rounded-xl overflow-hidden">
           <div className="px-5 py-3 border-b border-border">
-            <span className="text-xs font-medium text-text-secondary uppercase tracking-wider">Cards</span>
+            <span className="text-xs font-medium text-text-secondary">Cards</span>
           </div>
           <ul className="divide-y divide-border">
             {data.cards.map(card => {

@@ -136,7 +136,7 @@ function AppContent() {
           </Routes>
           </RouteErrorBoundary>
           </main>
-          <BottomNav onMore={() => setIsSidebarOpen(true)} />
+          <BottomNav onMore={() => setIsSidebarOpen(true)} isMoreOpen={isSidebarOpen} />
           {shouldRegisterServiceWorker() && <PwaUpdatePrompt />}
         </div>
       </div>

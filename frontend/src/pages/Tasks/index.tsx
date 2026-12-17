@@ -10,6 +10,7 @@ import { Badge } from '../../components/atoms/Badge'
 import { Button } from '../../components/atoms/Button'
 import { PageHeader } from '../../components/molecules/PageHeader'
 import { EmptyState } from '../../components/molecules/EmptyState'
+import { ErrorState } from '../../components/molecules/ErrorState'
 import { TaskModal } from '../../components/molecules/TaskModal'
 import { ViewToggle } from '../../components/molecules/ViewToggle'
 import { KanbanBoard } from '../../components/organisms/KanbanBoard'
@@ -19,7 +20,7 @@ import type { Task, TaskStatus } from '../../types'
 const VALID_STATUSES: TaskStatus[] = ['todo', 'in_progress', 'done']
 
 export function TasksPage() {
-  const { data: tasks = [], isLoading } = useTasks()
+  const { data: tasks = [], isLoading, isError, error, refetch } = useTasks()
   const createTask = useCreateTask()
   const updateTask = useUpdateTask()
   const deleteTask = useDeleteTask()
@@ -65,7 +66,7 @@ export function TasksPage() {
             <button
               type="button"
               onClick={() => toggleStatus(task)}
-              className="shrink-0 text-text-muted hover:text-(--color-accent) transition-colors mt-0.5"
+              className="shrink-0 text-text-muted hover:text-(--color-accent) transition-colors mt-0.5 p-1 -m-1"
               aria-label={task.status === 'done' ? 'Mark as todo' : 'Mark as done'}
             >
               {task.status === 'done' ? (
@@ -77,7 +78,7 @@ export function TasksPage() {
             <button
               type="button"
               onClick={() => setEditTask(task)}
-              className={`text-left text-sm font-medium min-w-0 ${
+              className={`text-left text-sm font-medium min-w-0 py-0.5 ${
                 task.status === 'done'
                   ? 'line-through text-text-muted'
                   : 'text-text-secondary hover:text-text-primary'
@@ -89,7 +90,7 @@ export function TasksPage() {
           <button
             type="button"
             onClick={() => deleteTask.mutate(task.id)}
-            className="text-text-muted hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            className="text-text-muted hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1.5 -m-1.5"
             aria-label="Delete task"
           >
             <Trash2 size={14} />
@@ -167,7 +168,7 @@ export function TasksPage() {
           <button
             type="button"
             onClick={() => deleteTask.mutate(task.id)}
-            className="text-text-muted hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            className="text-text-muted hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1.5 -m-1.5"
             aria-label="Delete task"
           >
             <Trash2 size={14} />
@@ -192,7 +193,11 @@ export function TasksPage() {
 
       {isLoading && <p className="text-text-muted text-sm">Loading...</p>}
 
-      {tasks.length === 0 && !isLoading && (
+      {isError && (
+        <ErrorState title="Couldn't load tasks." error={error} onRetry={() => void refetch()} />
+      )}
+
+      {!isError && tasks.length === 0 && !isLoading && (
         <EmptyState
           icon={<ListChecks size={44} />}
           title="No tasks yet"
@@ -203,7 +208,7 @@ export function TasksPage() {
         />
       )}
 
-      {tasks.length > 0 && !isLoading && (
+      {!isError && tasks.length > 0 && !isLoading && (
         view === 'kanban' ? (
           <KanbanBoard
             columns={columns}

@@ -7,7 +7,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants = {
-  primary: 'bg-(--color-accent) hover:bg-(--color-accent-hover) text-white',
+  primary: 'bg-(--color-accent) hover:bg-(--color-accent-hover) text-on-accent',
   ghost: 'bg-transparent hover:bg-(--color-surface-card) text-(--color-text-secondary)',
   danger: 'bg-red-900 hover:bg-red-800 text-red-200',
 }

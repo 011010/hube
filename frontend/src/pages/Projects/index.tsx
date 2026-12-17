@@ -12,6 +12,7 @@ import { Input } from '../../components/atoms/Input'
 import { Textarea } from '../../components/atoms/Textarea'
 import { Modal } from '../../components/atoms/Modal'
 import { PageHeader } from '../../components/molecules/PageHeader'
+import { ErrorState } from '../../components/molecules/ErrorState'
 import { EmptyState } from '../../components/molecules/EmptyState'
 import { ViewToggle } from '../../components/molecules/ViewToggle'
 import { KanbanBoard } from '../../components/organisms/KanbanBoard'
@@ -73,7 +74,7 @@ function NewProjectModal({ onClose }: { onClose: () => void }) {
 }
 
 export function ProjectsPage() {
-  const { data: projects = [], isLoading } = useProjects()
+  const { data: projects = [], isLoading, isError, error, refetch } = useProjects()
   const updateProject = useUpdateProject()
   const deleteProject = useDeleteProject()
 
@@ -119,8 +120,8 @@ export function ProjectsPage() {
         </div>
         <div className="h-1.5 bg-surface-base rounded-full overflow-hidden">
           <div
-            className="h-full rounded-full transition-all"
-            style={{ width: `${pct}%`, backgroundColor: project.color }}
+            className="h-full w-full rounded-full origin-left transition-transform"
+            style={{ transform: `scaleX(${pct / 100})`, backgroundColor: project.color }}
           />
         </div>
 
@@ -219,7 +220,11 @@ export function ProjectsPage() {
 
       {isLoading && <p className="text-text-muted text-sm">Loading…</p>}
 
-      {projects.length === 0 && !isLoading && (
+      {isError && (
+        <ErrorState title="Couldn't load projects." error={error} onRetry={() => void refetch()} />
+      )}
+
+      {!isError && projects.length === 0 && !isLoading && (
         <EmptyState
           icon={<FolderKanban size={44} />}
           title="No projects yet"
@@ -230,7 +235,7 @@ export function ProjectsPage() {
         />
       )}
 
-      {projects.length > 0 && !isLoading && (
+      {!isError && projects.length > 0 && !isLoading && (
         view === 'kanban' ? (
           <KanbanBoard
             columns={columns}

@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, CalendarPlus } from 'lucide-react'
 import { useEvents, useCreateEvent, useUpdateEvent, useDeleteEvent } from '../../hooks/useEvents'
 import { EventChip } from '../../components/molecules/EventChip'
 import { EventModal } from '../../components/molecules/EventModal'
+import { ErrorState } from '../../components/molecules/ErrorState'
 import { Button } from '../../components/atoms/Button'
 import type { CalendarEvent } from '../../types'
 
@@ -41,7 +42,7 @@ export function CalendarPage() {
   const rangeFrom = new Date(cursor.year, cursor.month, 1).toISOString()
   const rangeTo = new Date(cursor.year, cursor.month + 1, 0, 23, 59, 59).toISOString()
 
-  const { data: events = [] } = useEvents(rangeFrom, rangeTo)
+  const { data: events = [], isError, error, refetch } = useEvents(rangeFrom, rangeTo)
   const createEvent = useCreateEvent()
   const updateEvent = useUpdateEvent()
   const deleteEvent = useDeleteEvent()
@@ -95,6 +96,11 @@ export function CalendarPage() {
 
   return (
     <div className="flex flex-col h-full">
+      {isError && (
+        <div className="px-8 pt-4">
+          <ErrorState title="Couldn't load events." error={error} onRetry={() => void refetch()} />
+        </div>
+      )}
       {/* Header */}
       <div className="flex items-center justify-between px-8 py-5 border-b border-border bg-surface-elevated">
         <div className="flex items-center gap-4">
@@ -148,6 +154,15 @@ export function CalendarPage() {
             <div
               key={i}
               onClick={() => openNew(ymd)}
+              role="button"
+              tabIndex={0}
+              aria-label={`New event on ${ymd}`}
+              onKeyDown={e => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  openNew(ymd)
+                }
+              }}
               className={`border-b border-r border-border p-1.5 min-h-0 cursor-pointer group transition-colors
                 ${isCurrentMonth ? 'bg-surface-base hover:bg-surface-elevated' : 'bg-surface-base/50 hover:bg-surface-elevated/50'}
                 ${i % 7 === 0 ? 'border-l-0' : ''}
@@ -156,7 +171,7 @@ export function CalendarPage() {
               <div className="flex items-center justify-between mb-1">
                 <span
                   className={`text-xs font-medium w-6 h-6 flex items-center justify-center rounded-full
-                    ${isToday ? 'bg-(--color-accent) text-white' : isCurrentMonth ? 'text-text-secondary' : 'text-text-muted'}
+                    ${isToday ? 'bg-(--color-accent) text-on-accent' : isCurrentMonth ? 'text-text-secondary' : 'text-text-muted'}
                   `}
                 >
                   {date.getDate()}

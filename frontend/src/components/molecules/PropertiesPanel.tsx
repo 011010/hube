@@ -299,7 +299,7 @@ export function PropertiesPanel({
                   <label htmlFor={inputID} className={LABEL_CLASS}>
                     {property.key}
                   </label>
-                  <span className="text-[10px] uppercase tracking-wide text-text-muted/70">
+                  <span className="text-[10px] text-text-muted/70">
                     {property.type}
                   </span>
                 </div>
@@ -364,7 +364,7 @@ export function PropertiesPanel({
         </form>
 
         {keyError && (
-          <p id="note-new-property-error" role="alert" className="text-xs text-red-400">
+          <p id="note-new-property-error" role="alert" className="text-xs text-red-700 dark:text-red-400">
             {keyError}
           </p>
         )}

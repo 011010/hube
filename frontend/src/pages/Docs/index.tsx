@@ -79,7 +79,7 @@ export function DocsPage() {
           panelOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <p className="text-[10px] font-semibold text-text-muted uppercase tracking-wider px-2 mb-3">
+        <p className="text-[10px] font-semibold text-text-muted px-2 mb-3">
           On this page
         </p>
         <nav className="space-y-0.5">

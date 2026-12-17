@@ -60,7 +60,7 @@ describe('RouteErrorBoundary', () => {
       )
     })
 
-    expect(container.textContent).toContain('Something went wrong')
+    expect(container.textContent).toContain('This screen crashed')
     expect(container.textContent).toContain('boom')
 
     const button = Array.from(container.querySelectorAll('button')).find(

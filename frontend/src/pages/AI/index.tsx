@@ -218,9 +218,9 @@ export function AIPage() {
             <Sparkles size={18} className="text-(--color-accent)" />
           </div>
           <div>
-            <h1 className="text-base font-semibold text-text-primary">IA Playground</h1>
+            <h1 className="text-base font-semibold text-text-primary">AI Playground</h1>
             <p className="text-xs text-text-muted">
-              Acceso completo al hub — tareas, notas, proyectos, calendario
+              Full access to your hub: tasks, notes, projects, calendar
             </p>
           </div>
         </div>
@@ -257,7 +257,7 @@ export function AIPage() {
             <div key={msg.id} className={`flex gap-3 ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
               {msg.role === 'assistant' && (
                 <div className="w-7 h-7 rounded-full bg-(--color-accent) flex items-center justify-center shrink-0 mt-0.5">
-                  <Sparkles size={14} className="text-white" />
+                  <Sparkles size={14} className="text-on-accent" />
                 </div>
               )}
 
@@ -276,7 +276,7 @@ export function AIPage() {
 
                 {/* Bubble */}
                 {msg.role === 'user' ? (
-                  <div className="px-4 py-2.5 rounded-2xl rounded-tr-sm bg-(--color-accent) text-white text-sm">
+                  <div className="px-4 py-2.5 rounded-2xl rounded-tr-sm bg-(--color-accent) text-on-accent text-sm">
                     {msg.content}
                   </div>
                 ) : (
@@ -313,7 +313,7 @@ export function AIPage() {
                 onClick={() => setProvider(p.value)}
                 className={`px-2.5 py-1 rounded-md text-xs transition-colors ${
                   provider === p.value
-                    ? 'bg-(--color-accent) text-white'
+                    ? 'bg-(--color-accent) text-on-accent'
                     : 'text-text-muted hover:text-text-secondary'
                 }`}
               >
@@ -327,6 +327,7 @@ export function AIPage() {
               value={input}
               onChange={e => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
+              aria-label="Message"
               placeholder="Ask anything… (Enter to send, Shift+Enter for newline)"
               rows={1}
               className="flex-1 resize-none bg-surface-base border border-border rounded-xl px-4 py-3 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-(--color-accent) transition-colors"
@@ -335,7 +336,7 @@ export function AIPage() {
             <button
               onClick={() => sendMessage(input)}
               disabled={!loading && !input.trim()}
-              className="w-10 h-10 rounded-xl bg-(--color-accent) hover:bg-(--color-accent-hover) disabled:opacity-40 text-white flex items-center justify-center transition-colors shrink-0"
+              className="w-10 h-10 rounded-xl bg-(--color-accent) hover:bg-(--color-accent-hover) disabled:opacity-40 text-on-accent flex items-center justify-center transition-colors shrink-0"
               aria-label={loading ? 'Stop generating' : 'Send message'}
             >
               {loading ? <Square size={14} /> : <Send size={14} />}

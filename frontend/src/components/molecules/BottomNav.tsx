@@ -6,6 +6,8 @@ interface BottomNavProps {
   // Opens the full drawer (projects, AI, wishlist, diagrams, docs, settings,
   // sign out) for everything that does not deserve a primary slot.
   onMore: () => void
+  // Whether that drawer is currently open, so More can report its state.
+  isMoreOpen?: boolean
 }
 
 const items: { to: string; label: string; icon: LucideIcon }[] = [
@@ -17,13 +19,13 @@ const items: { to: string; label: string; icon: LucideIcon }[] = [
 
 const itemClass = ({ isActive }: { isActive: boolean }) =>
   `flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[11px] transition-colors ${
-    isActive ? 'text-accent font-medium' : 'text-text-secondary hover:text-text-primary'
+    isActive ? 'text-(--color-accent-hover) font-medium' : 'text-text-secondary hover:text-text-primary'
   }`
 
 // BottomNav is the mobile primary navigation. It sits in the app's flex
 // column (not floating over content), so pages keep their full height and
 // nothing is hidden behind it. Desktop uses the sidebar instead.
-export function BottomNav({ onMore }: BottomNavProps) {
+export function BottomNav({ onMore, isMoreOpen = false }: BottomNavProps) {
   return (
     <nav
       aria-label="Primary"
@@ -36,7 +38,13 @@ export function BottomNav({ onMore }: BottomNavProps) {
             <span>{label}</span>
           </NavLink>
         ))}
-        <button type="button" onClick={onMore} className={itemClass({ isActive: false })}>
+        <button
+          type="button"
+          onClick={onMore}
+          aria-expanded={isMoreOpen}
+          aria-haspopup="dialog"
+          className={itemClass({ isActive: false })}
+        >
           <Menu size={20} />
           <span>More</span>
         </button>

@@ -184,7 +184,7 @@ export function NoteEditorPanel({
           onChange={(e) => update({ title: e.target.value })}
           placeholder="Untitled"
           aria-label="Note title"
-          className="flex-1 min-w-0 bg-transparent text-2xl font-semibold leading-tight text-text-primary placeholder-text-muted focus:outline-none"
+          className="flex-1 min-w-0 bg-transparent text-2xl font-semibold leading-tight text-text-primary placeholder-text-muted"
         />
         <span
           className="flex items-center gap-1.5 text-xs text-text-muted shrink-0"

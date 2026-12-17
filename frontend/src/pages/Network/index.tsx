@@ -17,6 +17,7 @@ import '@xyflow/react/dist/style.css'
 import { useDiagrams, useCreateDiagram, useUpdateDiagram, useDeleteDiagram } from '../../hooks/useDiagrams'
 import { Button } from '../../components/atoms/Button'
 import { PageHeader } from '../../components/molecules/PageHeader'
+import { ErrorState } from '../../components/molecules/ErrorState'
 import type { Diagram } from '../../types'
 
 let nodeId = 1
@@ -218,6 +219,7 @@ function DiagramEditor({
         <select
           value={nodeType}
           onChange={e => setNodeType(e.target.value as NodeType)}
+          aria-label="Node type"
           className="bg-surface-base border border-border rounded px-2 py-1.5 text-sm text-text-primary"
         >
           {NODE_TYPES.map(t => <option key={t} value={t}>{formatNodeType(t)}</option>)}
@@ -225,6 +227,7 @@ function DiagramEditor({
         <input
           value={label}
           onChange={e => setLabel(e.target.value)}
+          aria-label="Node label"
           placeholder="Label"
           className="bg-surface-base border border-border rounded px-2 py-1.5 text-sm text-text-primary w-32 placeholder-text-muted focus:outline-none focus:border-(--color-accent) transition-colors"
         />
@@ -232,6 +235,7 @@ function DiagramEditor({
         <input
           value={edgeLabel}
           onChange={e => setEdgeLabel(e.target.value)}
+          aria-label="Edge label"
           placeholder="Edge label"
           className="bg-surface-base border border-border rounded px-2 py-1.5 text-sm text-text-primary w-28 placeholder-text-muted focus:outline-none focus:border-(--color-accent) transition-colors"
         />
@@ -264,7 +268,7 @@ function DiagramEditor({
 }
 
 export function NetworkPage() {
-  const { data: diagrams = [], isLoading } = useDiagrams()
+  const { data: diagrams = [], isLoading, isError, error, refetch } = useDiagrams()
   const create = useCreateDiagram()
   const update = useUpdateDiagram()
   const remove = useDeleteDiagram()
@@ -330,12 +334,14 @@ export function NetworkPage() {
           value={newName}
           onChange={e => setNewName(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && handleCreate()}
+          aria-label="New diagram name"
           placeholder="New diagram name…"
           className="bg-surface-elevated border border-border rounded-lg px-3 py-2 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-(--color-accent) transition-colors w-full sm:w-64"
         />
         <select
           value={template}
           onChange={e => setTemplate(e.target.value as TemplateKey)}
+          aria-label="Template"
           className="bg-surface-elevated border border-border rounded-lg px-3 py-2 text-sm text-text-primary"
         >
           {(Object.keys(TEMPLATE_LABELS) as TemplateKey[]).map(key => (
@@ -347,7 +353,11 @@ export function NetworkPage() {
 
       {isLoading && <p className="text-text-muted text-sm">Loading…</p>}
 
-      {diagrams.length === 0 && !isLoading && (
+      {isError && (
+        <ErrorState title="Couldn't load diagrams." error={error} onRetry={() => void refetch()} />
+      )}
+
+      {!isError && diagrams.length === 0 && !isLoading && (
         <p className="text-text-muted text-sm">No diagrams yet. Create one to get started.</p>
       )}
 

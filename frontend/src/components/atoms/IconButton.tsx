@@ -9,7 +9,7 @@ interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variants = {
   ghost: 'text-(--color-text-muted) hover:text-(--color-text-primary) hover:bg-(--color-surface-card)',
-  primary: 'text-white bg-(--color-accent) hover:bg-(--color-accent-hover)',
+  primary: 'text-on-accent bg-(--color-accent) hover:bg-(--color-accent-hover)',
 }
 
 const sizes = {

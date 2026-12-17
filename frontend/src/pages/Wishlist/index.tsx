@@ -10,6 +10,7 @@ import { Textarea } from '../../components/atoms/Textarea'
 import { Select } from '../../components/atoms/Select'
 import { Modal } from '../../components/atoms/Modal'
 import { PageHeader } from '../../components/molecules/PageHeader'
+import { ErrorState } from '../../components/molecules/ErrorState'
 import type { Priority, WishlistItem, WishlistStatus } from '../../types'
 
 type ItemForm = Omit<WishlistItem, 'id' | 'created_at' | 'updated_at'>
@@ -56,41 +57,41 @@ function WishlistModal({ open, item, isPending, onClose, onSave }: WishlistModal
     <Modal open={open} onClose={onClose} title={item ? 'Edit item' : 'New wishlist item'}>
       <div className="space-y-3">
         <Input
-          placeholder="Name *"
+          label="Name"
           value={form.name}
           onChange={e => set('name', (e.target as HTMLInputElement).value)}
         />
         <div className="grid grid-cols-2 gap-3">
           <Input
-            placeholder="Store"
+            label="Store"
             value={form.store}
             onChange={e => set('store', (e.target as HTMLInputElement).value)}
           />
           <Input
-            placeholder="URL"
+            label="URL"
             value={form.url}
             onChange={e => set('url', (e.target as HTMLInputElement).value)}
           />
         </div>
         <div className="grid grid-cols-3 gap-3">
           <Input
+            label="Target price"
             type="number"
             min={0}
             step={0.01}
-            placeholder="Target price"
             value={form.target_price || ''}
             onChange={e => set('target_price', parseFloat((e.target as HTMLInputElement).value) || 0)}
           />
           <Input
+            label="Current price"
             type="number"
             min={0}
             step={0.01}
-            placeholder="Current price"
             value={form.current_price || ''}
             onChange={e => set('current_price', parseFloat((e.target as HTMLInputElement).value) || 0)}
           />
           <Input
-            placeholder="Currency"
+            label="Currency"
             value={form.currency}
             onChange={e => set('currency', (e.target as HTMLInputElement).value.toUpperCase())}
           />
@@ -117,8 +118,8 @@ function WishlistModal({ open, item, isPending, onClose, onSave }: WishlistModal
           />
         </div>
         <Textarea
+          label="Notes"
           rows={2}
-          placeholder="Notes"
           value={form.notes}
           onChange={e => set('notes', (e.target as HTMLTextAreaElement).value)}
         />
@@ -135,7 +136,7 @@ function WishlistModal({ open, item, isPending, onClose, onSave }: WishlistModal
 }
 
 export function WishlistPage() {
-  const { data: items = [], isLoading } = useWishlist()
+  const { data: items = [], isLoading, isError, error, refetch } = useWishlist()
   const create = useCreateWishlistItem()
   const update = useUpdateWishlistItem()
   const remove = useDeleteWishlistItem()
@@ -179,7 +180,7 @@ export function WishlistPage() {
     if (group.length === 0) return null
     return (
       <section>
-        <h2 className="text-xs font-semibold text-text-muted uppercase tracking-widest mb-2">
+        <h2 className="text-xs font-semibold text-text-muted mb-2">
           {label} · {group.length}
         </h2>
         <ul className="space-y-2">
@@ -192,6 +193,7 @@ export function WishlistPage() {
                 type="checkbox"
                 checked={item.status === 'purchased'}
                 onChange={() => togglePurchased(item)}
+                aria-label={`Mark ${item.name} as ${item.status === 'purchased' ? 'pending' : 'purchased'}`}
                 className="w-4 h-4 accent-(--color-accent) shrink-0"
               />
               <button
@@ -217,6 +219,7 @@ export function WishlistPage() {
                   href={safeHref(item.url)}
                   target="_blank"
                   rel="noreferrer"
+                  aria-label={`Open ${item.name} link`}
                   className="text-text-muted hover:text-(--color-accent) transition-colors"
                   onClick={e => e.stopPropagation()}
                 >
@@ -225,7 +228,7 @@ export function WishlistPage() {
               )}
               <button
                 onClick={() => remove.mutate(item.id)}
-                className="text-text-muted hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100"
+                className="text-text-muted hover:text-red-400 transition-colors opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                 aria-label="Delete item"
               >
                 <Trash2 size={14} />
@@ -248,10 +251,14 @@ export function WishlistPage() {
 
       {isLoading && <p className="text-text-muted text-sm">Loading…</p>}
 
-      {renderGroup(pending, 'Pending')}
-      {renderGroup(purchased, 'Purchased')}
+      {isError && (
+        <ErrorState title="Couldn't load the wishlist." error={error} onRetry={() => void refetch()} />
+      )}
 
-      {items.length === 0 && !isLoading && (
+      {!isError && renderGroup(pending, 'Pending')}
+      {!isError && renderGroup(purchased, 'Purchased')}
+
+      {!isError && items.length === 0 && !isLoading && (
         <p className="text-text-muted text-sm">No items yet. Add something you want to buy.</p>
       )}
 

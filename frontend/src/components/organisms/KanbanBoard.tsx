@@ -112,6 +112,7 @@ function SortableCard<T>({
       <div
         {...attributes}
         {...listeners}
+        aria-label="Reorder card"
         className="cursor-grab active:cursor-grabbing py-1 flex justify-center text-text-muted hover:text-text-primary touch-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-(--color-accent) focus-visible:rounded"
       >
         <GripVertical size={16} />
@@ -148,7 +149,7 @@ function KanbanColumnComponent<T>({
     <div
       ref={setNodeRef}
       className={[
-        'flex w-80 shrink-0 flex-col rounded-xl border border-border',
+        'flex shrink basis-80 min-w-72 flex-col rounded-xl border border-border',
         'bg-surface-elevated overflow-hidden',
         isOver ? 'ring-2 ring-(--color-accent)' : '',
       ].join(' ')}

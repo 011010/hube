@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   LayoutDashboard,
@@ -29,13 +29,13 @@ interface NavItem {
 }
 
 const mainNav: NavItem[] = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/', label: 'Home', icon: LayoutDashboard },
   { to: '/launcher', label: 'Apps', icon: Grid3X3 },
   { to: '/tasks', label: 'Tasks', icon: ListChecks },
   { to: '/calendar', label: 'Calendar', icon: Calendar },
   { to: '/notes', label: 'Notes', icon: FileText },
   { to: '/projects', label: 'Projects', icon: FolderKanban },
-  { to: '/ai', label: 'IA', icon: Brain },
+  { to: '/ai', label: 'AI', icon: Brain },
   { to: '/wishlist', label: 'Wishlist', icon: Heart },
   { to: '/network', label: 'Diagrams', icon: Network },
 ]
@@ -46,9 +46,9 @@ const bottomNav: NavItem[] = [
 ]
 
 const navItemClass = ({ isActive }: { isActive: boolean }) =>
-  `flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-all duration-150 ${
+  `flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors duration-150 ${
     isActive
-      ? 'bg-(--color-accent) text-white font-medium shadow-sm'
+      ? 'bg-(--color-accent) text-on-accent font-medium shadow-sm'
       : 'text-text-secondary hover:bg-surface-elevated hover:text-text-primary'
   }`
 
@@ -63,6 +63,27 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
   const { user, logout } = useAuth()
   const failedCount = entries.filter(entry => entry.state === 'failed').length
   const waitingLabel = `${pendingCount} pending, ${conflicts.length} conflicts, ${failedCount} failed`
+  const asideRef = useRef<HTMLElement>(null)
+  // Callers pass inline arrows; keep the latest onClose without re-running the
+  // focus effect on every render.
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
+  // The mobile drawer is a dialog: Escape closes it and focus moves into it
+  // while it is open, then returns where it came from.
+  useEffect(() => {
+    if (!isOpen) return
+    const previouslyFocused = document.activeElement as HTMLElement | null
+    asideRef.current?.querySelector<HTMLElement>('a, button')?.focus()
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseRef.current?.()
+    }
+    document.addEventListener('keydown', handler)
+    return () => {
+      document.removeEventListener('keydown', handler)
+      previouslyFocused?.focus()
+    }
+  }, [isOpen])
 
   function handleLogout() {
     onClose?.()
@@ -81,7 +102,8 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-56 shrink-0 bg-surface-base border-r border-border flex flex-col transition-transform duration-200 ease-out md:static md:z-auto md:translate-x-0 ${
+        ref={asideRef}
+        className={`fixed inset-y-0 left-0 z-50 w-56 shrink-0 bg-surface-base border-r border-border flex flex-col transition-transform duration-200 ease-out motion-reduce:transition-none md:static md:z-auto md:translate-x-0 ${
           isOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -136,7 +158,7 @@ export function Sidebar({ isOpen = false, onClose }: SidebarProps) {
             type="button"
             onClick={handleLogout}
             title={user ? `Signed in as ${user.username}` : 'Sign out'}
-            className="flex w-full items-center gap-3 px-3 py-2 rounded-lg text-sm text-text-secondary transition-all duration-150 hover:bg-surface-elevated hover:text-text-primary"
+            className="flex w-full items-center gap-3 px-3 py-2 rounded-lg text-sm text-text-secondary transition-colors duration-150 hover:bg-surface-elevated hover:text-text-primary"
           >
             <LogOut size={18} className="shrink-0" />
             <span className="flex-1 truncate text-left">Sign out</span>

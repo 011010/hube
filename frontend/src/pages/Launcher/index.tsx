@@ -1,15 +1,19 @@
 import { AppWindow } from 'lucide-react'
 import { useApps } from '../../hooks/useApps'
 import { safeHref } from '../../utils/url'
+import { ErrorState } from '../../components/molecules/ErrorState'
 
 export function LauncherPage() {
-  const { data: apps = [], isLoading } = useApps()
+  const { data: apps = [], isLoading, isError, error, refetch } = useApps()
 
   return (
     <div className="p-8 space-y-6">
       <h1 className="text-2xl font-semibold text-text-primary">Apps</h1>
       {isLoading && <p className="text-text-muted text-sm">Loading...</p>}
-      {apps.length === 0 && !isLoading && (
+      {isError && (
+        <ErrorState title="Couldn't load apps." error={error} onRetry={() => void refetch()} />
+      )}
+      {!isError && apps.length === 0 && !isLoading && (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <AppWindow size={44} className="text-text-muted opacity-40 mb-4" />
           <p className="text-sm text-text-secondary">No apps configured yet.</p>
@@ -22,7 +26,7 @@ export function LauncherPage() {
             href={safeHref(app.url)}
             target="_blank"
             rel="noreferrer"
-            className="group flex flex-col items-center gap-3 bg-surface-elevated hover:bg-surface-card border border-border hover:border-border-subtle rounded-2xl p-6 transition-all"
+            className="group flex flex-col items-center gap-3 bg-surface-elevated hover:bg-surface-card border border-border hover:border-border-subtle rounded-2xl p-6 transition-colors"
           >
             <span
               className="w-14 h-14 flex items-center justify-center rounded-2xl text-3xl"
