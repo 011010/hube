@@ -1,5 +1,7 @@
 name: CI
 
+# provenance: false -> imagenes sin attestations para que Arcane/copa pueda parchearlas.
+
 on:
   push:
     branches: [main]
@@ -184,6 +186,7 @@ jobs:
           context: .
           file: backend/Dockerfile
           push: true
+          provenance: false
           tags: ${{ steps.meta-api.outputs.tags }}
           labels: ${{ steps.meta-api.outputs.labels }}
           cache-from: type=gha
@@ -194,6 +197,7 @@ jobs:
         with:
           context: ./frontend
           push: true
+          provenance: false
           tags: ${{ steps.meta-web.outputs.tags }}
           labels: ${{ steps.meta-web.outputs.labels }}
           cache-from: type=gha

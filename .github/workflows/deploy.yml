@@ -42,6 +42,7 @@ jobs:
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           push: true
+          provenance: false
           tags: |
             ghcr.io/011010/${{ matrix.image }}:latest
             ghcr.io/011010/${{ matrix.image }}:sha-${{ github.sha }}
