@@ -74,5 +74,5 @@ jobs:
             git fetch --depth 1 origin main
             git reset --hard FETCH_HEAD
             docker compose -f docker-compose.deploy.yml pull
-            docker compose -f docker-compose.deploy.yml up -d --remove-orphans
+            docker compose -f docker-compose.deploy.yml up -d --remove-orphans --force-recreate
             docker image prune -f
