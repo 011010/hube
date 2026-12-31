@@ -16,8 +16,8 @@ RUN npm ci
 COPY tools/clip/build.mjs tools/clip/clip.mjs ./
 RUN node build.mjs
 
-FROM alpine:3.21
-RUN apk add --no-cache nodejs ca-certificates tzdata
+FROM alpine:3.25
+RUN apk upgrade --no-cache && apk add --no-cache nodejs ca-certificates tzdata
 WORKDIR /app
 COPY --from=builder /hube .
 COPY --from=clipper /clip/dist/clip.cjs /app/clip/clip.cjs
